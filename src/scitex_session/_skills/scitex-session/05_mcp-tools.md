@@ -1,15 +1,15 @@
 ---
 description: |
   [TOPIC] MCP tools exposed by scitex-session
-  [DETAILS] Six FastMCP tools — four archive helpers (archive_existing, restore_existing, archive_session_dir, restore_session_archive) plus the §5 skills envelope (skills_list, skills_get). Mounted under the `session_` namespace in the scitex umbrella.
+  [DETAILS] Seven FastMCP tools — four archive helpers (archive_existing, restore_existing, archive_session_dir, restore_session_archive), finalize_session, plus the §5 skills envelope (skills_list, skills_get). Mounted under the `session_` namespace in the scitex umbrella.
 tags: [scitex-session-mcp-tools]
 ---
 
 # MCP Tools
 
 `scitex-session` ships a single `FastMCP` instance at
-`scitex_session._mcp_server.mcp` with six tools — four archive helpers
-plus the `§5` skills-discovery envelope. The scitex umbrella mounts the
+`scitex_session._mcp_server.mcp` with seven tools — four archive helpers,
+`finalize_session`, plus the `§5` skills-discovery envelope. The scitex umbrella mounts the
 server under the `session_` namespace via `safe_mount`, so umbrella
 clients see the tools as `session_archive_existing` etc.
 
@@ -101,6 +101,20 @@ into a directory.
 
 Returns `{"dest_dir": "/.../2026-05-24-abc123"}`.
 
+### `finalize_session`
+
+Mirrors `scitex_session.running2finished`: moves a session dir from
+`RUNNING/` to `FINISHED_SUCCESS/` (or `FINISHED_ERROR/`). Pass the session
+`CONFIG` dict (it must contain `SDIR_RUN`). Useful for sessions whose
+`close()` was interrupted before the move completed.
+
+```jsonc
+{
+  "config": {"SDIR_RUN": "script_out/RUNNING/2026-05-24-abc123/"},
+  "exit_status": 0
+}
+```
+
 ## Skills envelope (§5 mandate)
 
 Every SciTeX MCP server exposes these two tools so agents can discover
@@ -142,6 +156,7 @@ tool name with `session_` at mount time. Final umbrella-visible names:
 | `restore_existing`        | `session_restore_existing`      |
 | `archive_session_dir`     | `session_archive_session_dir`   |
 | `restore_session_archive` | `session_restore_session_archive` |
+| `finalize_session`        | `session_finalize_session`      |
 | `skills_list`             | `session_skills_list`           |
 | `skills_get`              | `session_skills_get`            |
 

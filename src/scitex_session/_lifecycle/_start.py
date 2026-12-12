@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import os as _os
+from contextlib import nullcontext
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
 
@@ -27,6 +28,7 @@ from ._caller import (  # noqa: F401 - re-exported (tests, _decorator)
     _is_own_package_file,
 )
 from ._config import derive_sdir_out, setup_configs
+from ._config_access import TrackedConfig, config_access, finish_config_access
 from ._entry import detect_entry
 from ._io_scope import close_io_scope, open_io_scope
 from ._matplotlib import setup_matplotlib
@@ -313,6 +315,7 @@ def start(
         # The run record is open; close it as failed instead of leaving it
         # dangling in "running" state, then let the config error propagate.
         _fire_session_close_hooks(status="failed", exit_code=1)
+        finish_config_access(ID)
         close_io_scope(ID)
         raise
 
@@ -347,16 +350,21 @@ def start(
     if args is not None:
         CONFIGS["ARGS"] = vars(args) if hasattr(args, "__dict__") else args
 
-    CONFIGS = DotDict(CONFIGS)
+    # CONFIG notes which ./config/*.yaml namespaces the program reads (see
+    # _config_access); the session's own reads below are paused.
+    access = config_access(ID)
+    CONFIGS = TrackedConfig(CONFIGS, access) if access else DotDict(CONFIGS)
 
     # Register session
     session_manager = get_global_session_manager()
     # Hooks already fired above (before config loading); do not re-fire.
-    session_manager.create_session(
-        ID, CONFIGS, script_path=script_path, fire_hooks=False
-    )
-
-    print_header(ID, PID, script_path or f"<{entry['kind']}>", args, CONFIGS, verbose)
+    with access.paused() if access else nullcontext():
+        session_manager.create_session(
+            ID, CONFIGS, script_path=script_path, fire_hooks=False
+        )
+        print_header(
+            ID, PID, script_path or f"<{entry['kind']}>", args, CONFIGS, verbose
+        )
 
     if show_execution_flow and script_path:
         from scitex_str import printc as _printc

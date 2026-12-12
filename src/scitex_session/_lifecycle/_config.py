@@ -68,9 +68,20 @@ def setup_configs(
     # ``scitex_io.load``, whose post-load hook lets a provenance observer
     # (clew) record it as a run INPUT — start() opens the provenance record
     # before calling us precisely so these reads are captured.
+    #
+    # The run's config-access recorder (see _config_access) notes which files
+    # this loader read, so the files the program then never reads can be told
+    # apart from the ones it does.
     from scitex_io import load_configs
 
-    CONFIGS = load_configs(IS_DEBUG).to_dict()
+    from ._config_access import begin_config_access
+
+    access = begin_config_access(ID)
+    access.loading = True
+    try:
+        CONFIGS = load_configs(IS_DEBUG).to_dict()
+    finally:
+        access.loading = False
 
     # Add session-specific config with clean structure (Path objects only)
     CONFIGS.update(

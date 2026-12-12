@@ -29,6 +29,7 @@ def scitex_utils_notify(*args, **kwargs):
 
 from .._manager import get_global_session_manager
 from ._config import save_configs
+from ._config_access import finish_config_access
 from ._io_scope import close_io_scope
 from ._utils import args_to_str, escape_ansi_from_log_files, process_timestamp
 
@@ -221,6 +222,9 @@ def close(
     session_id = CONFIG.get("ID")
     try:
         CONFIG.EXIT_STATUS = exit_status
+        # Before anything below reads CONFIG whole: which ./config/*.yaml
+        # files the program read (see _config_access).
+        config_access = finish_config_access(session_id)
         # include_private: keep ``_PROVENANCE`` / ``_HOOK_FAILURES`` for
         # CONFIGS/CONFIG.yaml, and ``_sys`` so the tee'd log streams are
         # actually closed below (a plain to_dict() dropped every ``_`` key,
@@ -258,7 +262,9 @@ def close(
                 )
             relocations.append(relocation)
 
-        close_metadata = _close_metadata(CONFIG, relocations, final_dir)
+        close_metadata = _close_metadata(
+            CONFIG, relocations, final_dir, config_access=config_access
+        )
         hooks_fired = True
         close_failures = _stop_verification(exit_status, close_metadata)
 
@@ -350,8 +356,12 @@ def _archive_path(final_dir: str, archive_format: str) -> str:
     return final_dir + format_to_suffix(archive_format)
 
 
-def _close_metadata(CONFIG, relocations, final_dir) -> dict:
-    """Close-time run metadata; also folded into ``CONFIG['_PROVENANCE']``."""
+def _close_metadata(CONFIG, relocations, final_dir, config_access=None) -> dict:
+    """Close-time run metadata; also folded into ``CONFIG['_PROVENANCE']``.
+
+    ``config_access`` is the run's config-access report
+    (:func:`._config_access.finish_config_access`), passed as is.
+    """
     from ._provenance import collect_close_metadata
 
     start = CONFIG.get("_PROVENANCE") or {}
@@ -364,6 +374,8 @@ def _close_metadata(CONFIG, relocations, final_dir) -> dict:
     )
     # scitex-io's lost-provenance tally for this run (see _io_scope.py)
     meta["io_provenance"] = close_io_scope(CONFIG.get("ID"))
+    if config_access is not None:
+        meta["config_access"] = config_access
     if isinstance(start, dict):
         merged = dict(start)
         merged.update(meta)

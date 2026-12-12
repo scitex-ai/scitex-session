@@ -7,6 +7,23 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **A run reports which `./config/*.yaml` files the program read.** The
+  session loads every config file at start, and each load is a recorded run
+  input, so a provenance graph listed every config file, read or not.
+  `CONFIG` is now a `TrackedConfig` (a `DotDict`) that notes each config
+  namespace the program names (`CONFIG.FOO`, `CONFIG["FOO"]`, `get`, `in`,
+  ...); any operation that exposes the whole mapping (iteration, `keys` /
+  `items`, `to_dict`, `str`, copying, `vars`, ...) counts as reading every
+  file. The close metadata (and `CONFIGS/CONFIG.yaml` `_PROVENANCE`) carries
+  `config_access`: `files`, `read`, `whole_read`, `loaded_elsewhere` and
+  `unread_files`. A file is listed as unread only when the program never
+  named its namespace, never exposed `CONFIG` whole, never loaded the same
+  file itself, and it is not `IS_DEBUG.yaml`. The session's own reads
+  (header, saved config) do not count. See
+  `scitex_session._lifecycle._config_access` for the full guarantee.
+
 - Configure subprocess coverage via coverage.py `patch = ["subprocess"]`; `tests/conftest.py` no longer writes `.pth` files into site-packages or overwrites `COVERAGE_PROCESS_START`/`COVERAGE_FILE`.
 
 ## [0.7.0] - 2026-11-19

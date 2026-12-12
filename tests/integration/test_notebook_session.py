@@ -379,10 +379,16 @@ def test_cell_entry_names_the_notebook_and_how_it_was_found(cell):
     # Arrange
     entry = _meta(cell)["entry"]
     # Act
-    got = {k: entry[k] for k in ("kind", "invocation", "path", "path_source")}
+    got = {k: entry[k] for k in ("kind", "invocation", "path")}
+    # Recent Jupyter stacks (CI 2026-12: nbclient 0.11, ipykernel 7.4,
+    # jupyter-client 8.10) tell the kernel which notebook it runs
+    # (``__session__`` / ``$JPY_SESSION_NAME``), which resolve_notebook
+    # prefers ("jupyter"); older ones leave only the launching command line
+    # ("parent-cmdline"). Either names the right notebook.
+    got["path_source_known"] = entry["path_source"] in {"jupyter", "parent-cmdline"}
     # Assert
     assert got == {"kind": "notebook", "invocation": "cell",
-                   "path": str(cell["nb"]), "path_source": "parent-cmdline"}  # fmt: skip
+                   "path": str(cell["nb"]), "path_source_known": True}  # fmt: skip
 
 
 def test_cell_entry_code_hash_is_the_code_cells_hash(cell):

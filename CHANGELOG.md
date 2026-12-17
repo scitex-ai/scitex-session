@@ -7,6 +7,18 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-17
+
+### Fixed
+
+- **A session no longer syncs the whole machine's disks when it starts.**
+  `start()` flushed its streams through `scitex_io.flush`, which also calls
+  `os.sync()`: a write-back of every dirty page on the host, not only this
+  run's files. On a busy shared machine (CI runners, a multi-user server)
+  that one call held a three-second script for more than three minutes. The
+  session now flushes only its own stdout and stderr before the tee takes
+  them over.
+
 ## [0.8.0] - 2026-12-12
 
 ### Added

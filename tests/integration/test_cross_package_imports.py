@@ -49,7 +49,6 @@ CROSS_PACKAGE_IMPORTS = [
     'scitex_dev.linter',
     'scitex_dict',
     'scitex_io',
-    'scitex_io._flush',
     'scitex_logging',
     'scitex_repro',
     'scitex_str',

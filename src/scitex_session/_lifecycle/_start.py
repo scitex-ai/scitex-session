@@ -272,10 +272,13 @@ def start(
     # Logging (needs only ``sdir``; set up first so provenance warnings
     # below land in the run's own logs).
     if sys is not None:
-        from scitex_io._flush import flush
         from scitex_logging import tee
 
-        flush(sys)
+        # Flush only this process's streams before the tee takes them over.
+        # Never os.sync(): it writes back every dirty page on the whole host
+        # and blocked session start for minutes on a busy machine.
+        sys.stdout.flush()
+        sys.stderr.flush()
         # What close() puts back: a process that outlives the session (a
         # notebook kernel) must not keep writing through the closed tee — in
         # ipykernel that silently routed every later cell's output to the

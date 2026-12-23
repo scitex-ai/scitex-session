@@ -47,6 +47,21 @@ uv pip install --python "$PY" --target="$TMPDIR/site" build "scitex-dev>=0.62.1"
 
 export PYTHONPATH="$TMPDIR/site${PYTHONPATH:+:$PYTHONPATH}"
 
+# The documentation is built here, from the tagged source, and goes into the
+# wheel and the sdist: a release never ships an older one, and no bot has to
+# commit it after every push. The gate below compares both with this folder.
+BUNDLE="src/scitex_session/_sphinx_html"
+uv pip install --python "$PY" --target="$TMPDIR/docs-site" ".[docs]"
+rm -rf "$BUNDLE"
+PYTHONPATH="$PWD/src:$TMPDIR/docs-site" "$PY" -m sphinx -b html \
+    -d "$TMPDIR/doctrees" docs/sphinx "$BUNDLE"
+rm -rf "$BUNDLE/.doctrees" "$BUNDLE/.buildinfo"
+touch "$BUNDLE/.nojekyll"
+test -s "$BUNDLE/index.html" || {
+    echo "::error::sphinx produced no index.html"
+    exit 1
+}
+
 rm -rf dist
 "$PY" -m build --outdir dist
 

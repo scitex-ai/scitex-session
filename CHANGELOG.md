@@ -7,6 +7,13 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Lint rule `STX-S011` (warning): a `@stx.session` function that its file never calls.
+  Running such a file does nothing and still ends with exit code 0. `STX-S002` asks for
+  the `__main__` guard, but not under `scripts/`, which counts as a library directory by
+  default, so the mistake went unnoticed where research scripts live.
+
 ## [0.8.2] - 2026-12-23
 
 ### Changed

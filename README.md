@@ -199,7 +199,7 @@ flowchart LR
 - **scitex-repro** owns seeding; the session injects its `RandomStateManager` as `rng`.
 - **scitex-plt** owns the plotting wrapper the session injects as `plt`.
 - **scitex-clew** records provenance. It registers on the `scitex_session.observers` entry point and subscribes to the run start/close hooks; scitex-session never imports clew.
-- **scitex-dev** runs the linter; scitex-session contributes the `@session` structure rules (`STX-S001`, `STX-S003`, `STX-S004`, `STX-S006`, `STX-S008`) as a plugin.
+- **scitex-dev** runs the linter; scitex-session contributes the `@session` structure rules (`STX-S001`, `STX-S003`, `STX-S004`, `STX-S006`, `STX-S008`, `STX-S011`) as a plugin.
 
 With the umbrella, the decorator and I/O combine into a recorded run:
 

@@ -139,6 +139,15 @@ def _run_with_session(
             ):
                 if param_name in injection_map:
                     filtered_kwargs[param_name] = injection_map[param_name]
+            elif (
+                param.default is None
+                and param_name in injection_map
+                and filtered_kwargs.get(param_name) is None
+            ):
+                # `logger=None` means "not given". Passing None on hid the
+                # injected global of the same name behind it, and the script
+                # stopped at its first `logger.info(...)`.
+                filtered_kwargs[param_name] = injection_map[param_name]
 
         if verbose:
             args_summary = {k: type(v).__name__ for k, v in filtered_kwargs.items()}

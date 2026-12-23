@@ -30,7 +30,7 @@ def scitex_utils_notify(*args, **kwargs):
 from .._manager import get_global_session_manager
 from ._config import save_configs
 from ._config_access import finish_config_access
-from ._io_scope import close_io_scope
+from ._io_scope import close_io_scope, io_scope_failures
 from ._utils import args_to_str, escape_ansi_from_log_files, process_timestamp
 
 logger = getLogger(__name__)
@@ -373,7 +373,7 @@ def _close_metadata(CONFIG, relocations, final_dir, config_access=None) -> dict:
         sdir_run_final=final_dir,
     )
     # scitex-io's lost-provenance tally for this run (see _io_scope.py)
-    meta["io_provenance"] = close_io_scope(CONFIG.get("ID"))
+    meta["io_provenance"] = io_scope_failures(CONFIG.get("ID"))
     if config_access is not None:
         meta["config_access"] = config_access
     if isinstance(start, dict):

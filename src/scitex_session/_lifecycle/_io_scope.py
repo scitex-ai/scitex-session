@@ -26,14 +26,21 @@ def open_io_scope(session_id: str) -> None:
     _SCOPES[session_id] = scope
 
 
-def close_io_scope(session_id: Optional[str]) -> Optional[Dict[str, Any]]:
-    """Leave the run's scope; return its failure tally (None if none open)."""
+def io_scope_failures(session_id: Optional[str]) -> Optional[Dict[str, Any]]:
+    """The run's failure tally so far; the scope stays open (None if none open).
+
+    The session still saves its own ``CONFIGS/`` files after the tally went
+    into the close metadata; ending the scope first made scitex-io warn about
+    them in every run.
+    """
+    scope = _SCOPES.get(str(session_id)) if session_id else None
+    return None if scope is None else scope.failures()
+
+
+def close_io_scope(session_id: Optional[str]) -> None:
+    """Leave the run's scope, if one is open."""
     scope = _SCOPES.pop(str(session_id), None) if session_id else None
-    if scope is None:
-        return None
-    try:
-        return scope.failures()
-    finally:
+    if scope is not None:
         scope.__exit__(None, None, None)
 
 

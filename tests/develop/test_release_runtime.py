@@ -23,7 +23,10 @@ def runtime(tmp_path):
     fake.chmod(0o755)
     parent = tmp_path / 'job space'
     parent.mkdir()
-    env = dict(os.environ, SCITEX_CI_APPTAINER=str(fake),
+    # Only what the wrapper needs: a failing test prints this dict, and a shell's
+    # own settings (BASH_ENV) can change the folder the wrapper runs in.
+    base = {k: os.environ[k] for k in ('PATH', 'HOME', 'TMPDIR') if k in os.environ}
+    env = dict(base, SCITEX_CI_APPTAINER=str(fake),
                SCITEX_CI_SIF=str(image),
                SCITEX_CI_SIF_SHA256=hashlib.sha256(image.read_bytes()).hexdigest(),
                RUNNER_TEMP=str(parent), CAPTURE=str(tmp_path / 'argv'))

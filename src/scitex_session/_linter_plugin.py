@@ -17,6 +17,9 @@ names scitex-session as their owner, so when this plugin is installed the
 engine stops emitting them; with an older scitex-session the engine's
 compatibility copy keeps emitting them.
 
+``STX-S011`` (a session function that its file never calls) lives in
+``_linter_rules/_never_called.py``.
+
 The injection rules ``STX-I006`` / ``STX-P010`` / ``STX-P005`` live in
 ``_linter_injection.py``. ``STX-S002`` (``__main__`` guard) stays in
 scitex-dev (cross-cutting); ``STX-S005`` is on hold and ``STX-S008`` moves
@@ -339,17 +342,20 @@ def get_plugin():
         P010_SPEC,
         bind_injection_checker,
     )
+    from ._linter_rules._never_called import S011_SPEC, bind_never_called_checker
 
     rules = make_rules(spi.Rule)
     I006, P010, P005 = (spi.Rule(**s) for s in (I006_SPEC, P010_SPEC, P005_SPEC))
     S008 = spi.Rule(**S008_SPEC)
+    S011 = spi.Rule(**S011_SPEC)
     return {
-        "rules": [*rules, S008, I006, P010, P005],
+        "rules": [*rules, S008, S011, I006, P010, P005],
         "call_rules": {},
         "axes_hints": {},
         "checkers": [
             _bind_checker(rules, spi, s008=S008),
             bind_injection_checker(I006, P010, P005, spi, _is_session_decorated),
+            bind_never_called_checker(S011, spi, _is_session_decorated),
         ],
     }
 

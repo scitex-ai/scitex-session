@@ -90,3 +90,73 @@ def test_trivial_session_triggers_no_moved_module_deprecation(tmp_path):
     deprecations = report["deprecations"]
     # Assert
     assert deprecations == []
+
+
+_NONE_DEFAULTS = textwrap.dedent(
+    """
+    import json, sys
+    from pathlib import Path
+
+    sys.modules["scitex_clew"] = None  # no store is needed
+
+    import scitex_session
+
+    @scitex_session.session(verbose=False)
+    def main(CONFIG=None, plt=None, COLORS=None, rngg=None, logger=None, title=None):
+        got = dict(CONFIG=CONFIG, plt=plt, COLORS=COLORS, rngg=rngg, logger=logger, title=title)
+        Path(__file__).with_suffix(".json").write_text(
+            json.dumps({k: v if isinstance(v, str) else type(v).__name__ for k, v in got.items()})
+        )
+        return 0
+
+    if __name__ == "__main__":
+        main()
+    """
+)
+
+
+def _received(root: Path, *args: str) -> dict:
+    """What ``main`` got for each parameter: its type, or the text itself."""
+    (root / "pyproject.toml").write_text("[project]\nname = 't'\n")
+    script = root / "defaults.py"
+    script.write_text(_NONE_DEFAULTS)
+    keep = ("PATH", "HOME", "LANG", "SYSTEMROOT", "COVERAGE_PROCESS_START")
+    env = {k: os.environ[k] for k in keep if k in os.environ}
+    env["MPLBACKEND"] = "Agg"
+    proc = subprocess.run(
+        [sys.executable, str(script), *args],
+        cwd=root,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=600,
+    )
+    assert proc.returncode == 0, proc.stderr[-3000:]
+    return json.loads(script.with_suffix(".json").read_text())
+
+
+def test_session_objects_replace_none_defaults(tmp_path):
+    # Arrange
+    names = ("CONFIG", "plt", "COLORS", "rngg", "logger")
+    # Act
+    got = _received(tmp_path)
+    # Assert
+    assert [name for name in names if got[name] == "NoneType"] == []
+
+
+def test_none_default_of_the_users_own_parameter_stays_none(tmp_path):
+    # Arrange
+    name = "title"
+    # Act
+    got = _received(tmp_path)
+    # Assert
+    assert got[name] == "NoneType"
+
+
+def test_value_from_the_command_line_wins_over_the_session_object(tmp_path):
+    # Arrange
+    given = "mine"
+    # Act
+    got = _received(tmp_path, "--logger", given)
+    # Assert
+    assert got["logger"] == given

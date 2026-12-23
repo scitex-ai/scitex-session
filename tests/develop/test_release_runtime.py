@@ -133,3 +133,21 @@ def test_build_gate_refuses_wheel_missing_required_documentation(tmp_path):
     )
     # Assert
     assert (result.returncode != 0, 'wheel missing documentation' in result.stderr) == (True, True)
+
+
+def test_the_release_builds_its_documentation_before_the_wheel():
+    # Arrange
+    recipe = (ROOT / '.github/ci/build-in-sif.sh').read_text()
+    # Act
+    steps = [recipe.index(step) for step in ('rm -rf "$BUNDLE"', '-m sphinx -b html', '-m build --outdir dist')]
+    # Assert
+    assert steps == sorted(steps)
+
+
+def test_no_bot_pull_request_is_opened_for_the_documentation():
+    # Arrange
+    workflow = ROOT / '.github/workflows/rtd-sphinx-build-on-ubuntu-latest.yml'
+    # Act
+    lines = [line.strip() for line in workflow.read_text().splitlines()]
+    # Assert
+    assert not any(line.startswith('bundle_dir:') for line in lines)

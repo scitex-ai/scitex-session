@@ -10,11 +10,10 @@ permissions:
 
 jobs:
   rtd-sphinx-build:
-    if: "!contains(github.event.head_commit.message, 'docs(sphinx_html): refresh from CI build')"
     uses: scitex-ai/.github/.github/workflows/rtd-sphinx-build.yml@103726f97249dcb1bf9c37ad235dec991a0399f9
     permissions:
-      contents: write
-      pull-requests: write
+      contents: write        # asked for by the shared workflow; without bundle_dir
+      pull-requests: write   # its publishing job does not run
     with:
       runs_on: '["ubuntu-latest"]'
       docs_dir: docs/sphinx
@@ -22,6 +21,5 @@ jobs:
       required: true
       fail_on_warning: ${{ github.event_name == 'pull_request' }}
       upload_artifact: true
-      # Preserve the shipped bundle through a reviewed update PR rather than
-      # the old direct push. Main receives it through deliberate promotion.
-      bundle_dir: ${{ github.ref == 'refs/heads/develop' && 'src/scitex_session/_sphinx_html' || '' }}
+      # No bundle_dir: the release builds the documentation into the wheel
+      # (.github/ci/build-in-sif.sh), so no bot PR after every push.

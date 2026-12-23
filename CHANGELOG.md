@@ -7,6 +7,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- A release builds its documentation from the tagged source, straight into the wheel
+  and the sdist. Before, a bot opened a pull request for it after every push, which
+  GitHub never checked and nobody could merge, and a release could ship an old one.
+
 ## [0.8.1] - 2026-12-17
 
 ### Fixed

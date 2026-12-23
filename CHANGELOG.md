@@ -7,6 +7,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-12-23
+
 ### Changed
 
 - A release builds its documentation from the tagged source, straight into the wheel

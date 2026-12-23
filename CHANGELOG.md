@@ -7,6 +7,13 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- A session function declared with `logger=None` (or `CONFIG`, `plt`, `COLORS`, `rngg`)
+  receives the session's own object, as with `stx.session.INJECTED`. Before, it got
+  `None` without a word and stopped at the first `logger.info(...)`. A value given on
+  the command line is still used.
+
 ## [0.8.2] - 2026-12-23
 
 ### Changed

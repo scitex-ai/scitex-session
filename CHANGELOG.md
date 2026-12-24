@@ -7,6 +7,14 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-24
+
+### Fixed
+
+- A clean run no longer ends with "save of .../CONFIGS/CONFIG.pkl happened outside any
+  provenance scope". The session ended its recording window before it saved its own
+  configuration, so every run showed a warning that meant nothing.
+
 ## [0.9.0] - 2026-12-24
 
 ### Added

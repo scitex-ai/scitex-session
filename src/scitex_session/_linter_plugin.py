@@ -10,9 +10,11 @@ here, next to that API (scitex-dev ``08_linter-plugins.md``; ownership table
 - ``STX-S004`` — a session function returns no integer exit code
 - ``STX-S006`` — a session function does not declare every INJECTED parameter
 
-They moved from the scitex-dev engine WITHOUT a behaviour change: same ids,
-severities, categories, messages, suggestions and ``requires`` gates, and
-the same emission gates (``spi.add_issue``). scitex-dev's handover table
+They moved from the scitex-dev engine: same ids, severities, categories,
+messages and suggestions, and the same emission gates (``spi.add_issue``).
+``requires`` is empty: where this plugin is installed, so is the decorator it
+asks for. The umbrella ``scitex`` is not needed, and without it the rules used
+to be skipped. scitex-dev's handover table
 names scitex-session as their owner, so when this plugin is installed the
 engine stops emitting them; with an older scitex-session the engine's
 compatibility copy keeps emitting them.
@@ -31,10 +33,11 @@ from __future__ import annotations
 import ast
 from dataclasses import replace
 
+from ._linter_rules._session_names import is_session_decorated, session_names
+
 __all__ = ["get_plugin", "make_rules"]
 
-# Decorator namespaces the engine has always recognised for @<ns>.session /
-# @<ns>.module. Kept verbatim: widening it would change findings.
+# Decorator namespaces the engine has always recognised for @<ns>.module.
 _DECO_NAMESPACES = ("stx", "scitex", "scitex_io")
 
 
@@ -82,7 +85,7 @@ def make_rules(Rule):
             '  library_dirs = ["src", "tests", "apps", "config", "docs"]\n'
             "  Or: SCITEX_DEV_LINTER_NON_SCRIPT_DIRS=src,tests,apps,config,docs"
         ),
-        requires="scitex",
+        requires="",
     )
     S003 = Rule(
         id="STX-S003",
@@ -97,7 +100,7 @@ def make_rules(Rule):
             "Numeric analysis parameters belong in config/*.yaml (CONFIG), not in\n"
             "signature defaults — see STX-S008."
         ),
-        requires="scitex",
+        requires="",
     )
     S004 = Rule(
         id="STX-S004",
@@ -105,7 +108,7 @@ def make_rules(Rule):
         category="structure",
         message="@stx.session function should return an integer exit code",
         suggestion="Add `return 0` for success at the end of your session function.",
-        requires="scitex",
+        requires="",
     )
     S006 = Rule(
         id="STX-S006",
@@ -124,24 +127,9 @@ def make_rules(Rule):
             "  ):\n"
             "      return 0"
         ),
-        requires="scitex",
+        requires="",
     )
     return S001, S003, S004, S006
-
-
-def _is_session_decorated(node) -> bool:
-    """``@stx.session`` (any recognised namespace) or a bare ``@session``."""
-    for deco in node.decorator_list:
-        if (
-            isinstance(deco, ast.Attribute)
-            and isinstance(deco.value, ast.Name)
-            and deco.value.id in _DECO_NAMESPACES
-            and deco.attr == "session"
-        ):
-            return True
-        if isinstance(deco, ast.Name) and deco.id == "session":
-            return True
-    return False
 
 
 def _is_module_decorated(node) -> bool:
@@ -214,6 +202,7 @@ def _bind_checker(rules, spi, s008=None):
             self._is_script = spi.is_script(filepath, config)
             self._has_main_guard = False
             self._has_entry_decorator = False
+            self._session_names = frozenset()
 
         def _source(self, lineno):
             if 1 <= lineno <= len(self.source_lines):
@@ -232,6 +221,7 @@ def _bind_checker(rules, spi, s008=None):
             )
 
         def visit_Module(self, node):
+            self._session_names = session_names(node)
             self.generic_visit(node)
             # S001 — decided once the whole module is seen (the guard and
             # main() can appear in any order).
@@ -295,7 +285,7 @@ def _bind_checker(rules, spi, s008=None):
             self.generic_visit(node)
 
         def visit_FunctionDef(self, node):
-            if _is_session_decorated(node):
+            if is_session_decorated(node, self._session_names):
                 self._has_entry_decorator = True
                 line = self._source(node.lineno)
                 if not _returns_int(node):
@@ -354,8 +344,8 @@ def get_plugin():
         "axes_hints": {},
         "checkers": [
             _bind_checker(rules, spi, s008=S008),
-            bind_injection_checker(I006, P010, P005, spi, _is_session_decorated),
-            bind_never_called_checker(S011, spi, _is_session_decorated),
+            bind_injection_checker(I006, P010, P005, spi),
+            bind_never_called_checker(S011, spi),
         ],
     }
 

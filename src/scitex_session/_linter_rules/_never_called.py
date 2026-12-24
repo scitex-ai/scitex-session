@@ -14,6 +14,8 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+from ._session_names import is_session_decorated, session_names
+
 __all__ = ["S011_SPEC", "bind_never_called_checker"]
 
 S011_SPEC = dict(
@@ -31,7 +33,7 @@ S011_SPEC = dict(
         "If another file imports and calls it, keep it with "
         "`# stx-allow: STX-S011` on the `def` line."
     ),
-    requires="scitex",
+    requires="",
 )
 
 
@@ -57,7 +59,7 @@ def _used_names(tree) -> set:
     return used
 
 
-def bind_never_called_checker(S011, spi, is_session_decorated):
+def bind_never_called_checker(S011, spi):
     """Return the checker class emitting S011."""
 
     class SessionNeverCalledChecker(ast.NodeVisitor):
@@ -78,10 +80,11 @@ def bind_never_called_checker(S011, spi, is_session_decorated):
             if spi.is_script(self.filepath, self.config) and not _has_main_guard(tree):
                 return  # STX-S002 already says it
             used = _used_names(tree)
+            names = session_names(tree)
             for node in tree.body:
                 if (
                     isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
-                    and is_session_decorated(node)
+                    and is_session_decorated(node, names)
                     and node.name not in used
                 ):
                     spi.add_issue(

@@ -7,6 +7,16 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.9.4] - 2026-12-25
+
+### Fixed
+
+- The session rules (`STX-S001`, `S003`, `S004`, `S006`, `S011`, `P005`, `P010`) also run
+  where the umbrella package `scitex` is not installed. Before, they were skipped there.
+- They know the decorator by any imported name: `import scitex_session as sess` with
+  `@sess.session`, and `from scitex_session import session as tracked`. Before, such a
+  script counted as one without a session (scitex-ai/scitex-dev#1080).
+
 ## [0.9.3] - 2026-12-25
 
 ### Fixed

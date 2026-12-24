@@ -100,7 +100,7 @@ Parameters:
 - notify: Send one notice with scitex-notification, to the backend set in
   `SCITEX_NOTIFICATION_DEFAULT_BACKEND` (default: False)
 - verbose: Print verbose output (default: True)
-- exit_status: 0=success, 1=error, None=finished
+- exit_status: 0=success, None=finished, any other value=error
 
 ## Features
 

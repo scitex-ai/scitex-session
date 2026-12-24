@@ -7,8 +7,22 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.9.3] - 2026-12-25
+
 ### Fixed
 
+- **A run that ends with `sys.exit(7)` or Ctrl-C is recorded as failed.** It went to
+  `FINISHED_SUCCESS/` and the close hooks (such as scitex-clew's) were told "success",
+  exit code 0. Released versions up to 0.9.2 are affected: every run whose script
+  reports an error by `sys.exit(<non-zero>)` or `sys.exit("message")`. A run stopped
+  with Ctrl-C has the status 130.
+- Every non-zero exit status goes to `FINISHED_ERROR/`. Only 1 did; `return 2` went to
+  `FINISHED/`.
+- A run directory that cannot be moved out of `RUNNING/` is an error of the run. It was
+  one log line, and the process ended with exit code 0. The session is still closed and
+  recorded first, and an exception of the script itself is never replaced.
+- The imperative runner accepts a function without parameters and options such as
+  `agg=` or `seed=`; closing the session stopped with a `TypeError`.
 - `@stx.session(notify=True)` sends its notice again. The function it called had left the
   `scitex` package, and the error was swallowed, so nothing was sent and nothing was said.
   scitex-notification sends it now (`pip install 'scitex-session[notify]'`), to the one

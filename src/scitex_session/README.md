@@ -97,9 +97,10 @@ Close experiment session and finalize logging. Note: The decorator handles this 
 Parameters:
 - CONFIG: Configuration dictionary from start()
 - message: Completion message (default: ':)')
-- notify: Send notification (default: False)
+- notify: Send one notice with scitex-notification, to the backend set in
+  `SCITEX_NOTIFICATION_DEFAULT_BACKEND` (default: False)
 - verbose: Print verbose output (default: True)
-- exit_status: 0=success, 1=error, None=finished
+- exit_status: 0=success, None=finished, any other value=error
 
 ## Features
 
@@ -129,7 +130,7 @@ Parameters:
 - Auto-generates save directories
 - RUNNING/ for active sessions
 - FINISHED/ for completed sessions
-- FINISHED_SUCOLORSESS/ and FINISHED_ERROR/ based on exit status
+- FINISHED_SUCCESS/ and FINISHED_ERROR/ based on exit status
 
 ### Configuration Management
 
@@ -188,7 +189,7 @@ info = manager.get_session(session_id)
 │           ├── CONFIG.pkl
 │           └── CONFIG.yaml
 ├── FINISHED/
-├── FINISHED_SUCOLORSESS/
+├── FINISHED_SUCCESS/
 └── FINISHED_ERROR/
 ```
 

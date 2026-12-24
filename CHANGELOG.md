@@ -15,6 +15,55 @@ versions follow [Semantic Versioning](https://semver.org/).
   `@sess.session`, and `from scitex_session import session as tracked`. Before, such a
   script counted as one without a session (scitex-ai/scitex-dev#1080).
 
+## [0.9.3] - 2026-12-25
+
+### Fixed
+
+- **A run that ends with `sys.exit(7)` or Ctrl-C is recorded as failed.** It went to
+  `FINISHED_SUCCESS/` and the close hooks (such as scitex-clew's) were told "success",
+  exit code 0. Released versions up to 0.9.2 are affected: every run whose script
+  reports an error by `sys.exit(<non-zero>)` or `sys.exit("message")`. A run stopped
+  with Ctrl-C has the status 130.
+- Every non-zero exit status goes to `FINISHED_ERROR/`. Only 1 did; `return 2` went to
+  `FINISHED/`.
+- A run directory that cannot be moved out of `RUNNING/` is an error of the run. It was
+  one log line, and the process ended with exit code 0. The session is still closed and
+  recorded first, as failed, and with `@stx.session` an exception of the script itself is
+  never replaced.
+- The manual lifecycle (`finally: sess.close(CONFIG)`) tells the close hooks how the run
+  ended. They were told "failed" with exit code 0, for good and bad runs alike.
+- An error inside `close` is recorded as a failure, and the session no longer stays
+  "running" in the session manager. The hooks could be told "success".
+- "Congratulations! The script completed" is logged once the run directory is moved, not
+  before the old one is removed.
+- The imperative runner accepts a function without parameters and options such as
+  `agg=` or `seed=`; closing the session stopped with a `TypeError`.
+- `@stx.session(notify=True)` sends its notice again. The function it called had left the
+  `scitex` package, and the error was swallowed, so nothing was sent and nothing was said.
+  scitex-notification sends it now (`pip install 'scitex-session[notify]'`), to the one
+  backend set in `SCITEX_NOTIFICATION_DEFAULT_BACKEND`. When it cannot be sent, one warning
+  says why and how to repair it; the run does not fail. Without `notify=True` nothing is
+  sent, as before.
+- The notice names the script and the run directory. It no longer carries the arguments of
+  the run or its log files, since the backend may be a chat.
+- The MCP tools `skills_list` and `skills_get` return the pages. They said that scitex-dev
+  was not installed, because they looked for its functions in the wrong place.
+
+### Added
+
+- A test that every module and name imported in the source exists, also those inside `try`.
+
+## [0.9.2] - 2026-12-24
+
+### Fixed
+
+- `scitex-session-archive compress --execute --no-remove-src` keeps the original
+  directories. The option was read and ignored: they were deleted once their archive was
+  checked. `archive_existing(..., remove_src=False)` and the MCP tool of the same name take
+  the choice too. The default stays: delete.
+- The skill pages name the folders, parameters and options that exist: `rngg`,
+  `FINISHED_ERROR/`, `<ID>-<function>`, `--track-bytes`, `SCITEX_NOTEBOOK_PATH`.
+
 ## [0.9.1] - 2026-12-24
 
 ### Fixed

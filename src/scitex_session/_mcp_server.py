@@ -126,6 +126,7 @@ async def archive_existing(
     max_dirs: Optional[int] = None,
     track_bytes: bool = False,
     use_fd: bool = True,
+    remove_src: bool = True,
 ) -> str:
     """Compress every session-shaped dir under ``root`` into a single archive each.
 
@@ -134,6 +135,8 @@ async def archive_existing(
     skips the per-session ``dir_size`` accounting; set True when you need
     ``bytes_in`` / ``bytes_out`` populated. ``use_fd=True`` (default)
     dispatches candidate enumeration to ``fd`` when installed.
+    ``remove_src=True`` (default) deletes each directory once its archive is
+    checked; pass False to keep the directories.
 
     Returns
     -------
@@ -151,6 +154,7 @@ async def archive_existing(
         max_dirs=max_dirs,
         track_bytes=track_bytes,
         use_fd=use_fd,
+        remove_src=remove_src,
     )
     return json.dumps(summary)
 
@@ -294,7 +298,7 @@ async def skills_list() -> str:
         JSON-encoded ``{"skills": [{"name": ..., "description": ...}, ...]}``.
     """
     try:
-        from scitex_dev import list_skills
+        from scitex_dev.ecosystem import list_skills
     except ImportError:
         # scitex_dev is optional — surface a clear message rather than crashing.
         return json.dumps(
@@ -323,7 +327,7 @@ async def skills_get(name: Optional[str] = None) -> str:
         JSON-encoded ``{"name": ..., "content": ...}``.
     """
     try:
-        from scitex_dev import get_skill
+        from scitex_dev.ecosystem import get_skill
     except ImportError:
         return json.dumps(
             {

@@ -8,6 +8,7 @@ from __future__ import annotations
 import os as _os
 from contextlib import nullcontext
 from pathlib import Path
+from sys import exc_info as _exc_info
 from typing import Any, Dict, List, Optional, Tuple, Union
 
 from scitex_dict import DotDict
@@ -279,6 +280,7 @@ def start(
         # ipykernel that silently routed every later cell's output to the
         # finished cell (the tee has no ``set_parent``).
         restore = {"streams": (sys.stdout, sys.stderr)}
+        restore["handled"] = _exc_info()[1]  # see _close._outcome
         sys.stdout, sys.stderr = tee(sys, sdir=sdir, verbose=verbose)
         restore["tees"] = (sys.stdout, sys.stderr)
 

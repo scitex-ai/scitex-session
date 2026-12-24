@@ -20,7 +20,14 @@ versions follow [Semantic Versioning](https://semver.org/).
   `FINISHED/`.
 - A run directory that cannot be moved out of `RUNNING/` is an error of the run. It was
   one log line, and the process ended with exit code 0. The session is still closed and
-  recorded first, and an exception of the script itself is never replaced.
+  recorded first, as failed, and with `@stx.session` an exception of the script itself is
+  never replaced.
+- The manual lifecycle (`finally: sess.close(CONFIG)`) tells the close hooks how the run
+  ended. They were told "failed" with exit code 0, for good and bad runs alike.
+- An error inside `close` is recorded as a failure, and the session no longer stays
+  "running" in the session manager. The hooks could be told "success".
+- "Congratulations! The script completed" is logged once the run directory is moved, not
+  before the old one is removed.
 - The imperative runner accepts a function without parameters and options such as
   `agg=` or `seed=`; closing the session stopped with a `TypeError`.
 - `@stx.session(notify=True)` sends its notice again. The function it called had left the

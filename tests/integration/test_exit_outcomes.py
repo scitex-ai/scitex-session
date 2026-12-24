@@ -84,7 +84,7 @@ BLOCKED = (
 @pytest.mark.parametrize(
     "state, end, code, hook",
     [
-        ("FINISHED_SUCCESS", "None", 1, "success 0"),
+        ("FINISHED_SUCCESS", "None", 1, "failed 1"),
         ("FINISHED_ERROR", "sys.exit(7)", 7, "failed 7"),
     ],
     ids=["after a return", "after an exit"],

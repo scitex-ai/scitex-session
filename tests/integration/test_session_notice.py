@@ -110,6 +110,17 @@ def test_the_notice_names_the_finished_run_directory(run_script, receiver):
     assert "FINISHED_SUCCESS" in receiver.received[0]
 
 
+def test_a_run_that_exits_with_another_status_is_announced_as_failed(
+    run_script, receiver
+):
+    # Arrange
+    pytest.importorskip("scitex_notification")
+    # Act
+    run_script("notify=True", body="sys.exit(7)")
+    # Assert
+    assert receiver.received[0].startswith("*SciTeX session failed*")
+
+
 def test_a_failed_run_is_announced_as_failed(run_script, receiver):
     # Arrange
     pytest.importorskip("scitex_notification")

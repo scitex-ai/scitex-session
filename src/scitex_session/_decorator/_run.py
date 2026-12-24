@@ -19,19 +19,11 @@ from typing import Any, Callable
 
 from .. import INJECTED
 from .._lifecycle import close, start
+from .._lifecycle._close import exit_status_of
 from ._cli import _create_parser
 
 # Internal logger for the decorator itself.
 _decorator_logger = getLogger(__name__)
-
-
-def _exit_status_of(error: BaseException) -> int:
-    """The process exit status Python itself gives for an uncaught ``error``."""
-    if isinstance(error, SystemExit):
-        if error.code is None:
-            return 0
-        return error.code if isinstance(error.code, int) else 1
-    return 130 if isinstance(error, KeyboardInterrupt) else 1
 
 
 def _takes_no_argument(func: Callable) -> bool:
@@ -196,7 +188,7 @@ def _run_with_session(
         returned = True
 
     except BaseException as e:
-        exit_status = _exit_status_of(e)
+        exit_status = exit_status_of(e)
         if isinstance(e, Exception):
             _decorator_logger.error(f"Error in {func.__name__}: {e}", exc_info=True)
         raise
@@ -306,7 +298,7 @@ def run(
         exit_status = exit_status or 0
         returned = True
     except BaseException as e:
-        exit_status = _exit_status_of(e)
+        exit_status = exit_status_of(e)
         if isinstance(e, Exception):
             _decorator_logger.error(f"Error: {e}", exc_info=True)
         raise

@@ -17,6 +17,13 @@ Requires Python >= 3.9. Pulls in matplotlib plus the standalone peer
 packages `scitex-dict`, `scitex-logging`, `scitex-repro`, and
 `scitex-str`.
 
+For `@session(notify=True)`, a notice at the end of the run:
+
+```bash
+pip install 'scitex-session[notify]'                  # Python >= 3.10
+export SCITEX_NOTIFICATION_DEFAULT_BACKEND=desktop    # or email, audio, webhook
+```
+
 ## Standalone vs umbrella
 
 `scitex-session` is a standalone package, but it is also part of the

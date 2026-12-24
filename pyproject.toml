@@ -45,6 +45,8 @@ dependencies = [
 
 [project.optional-dependencies]
 mcp = ["fastmcp>=2.0"]
+# notify=True: the notice at the end of a session (_lifecycle/_notice.py)
+notify = ["scitex-notification>=0.9.0; python_version >= '3.10'"]
 dev = [
     "joblib",
     "flask",
@@ -62,6 +64,8 @@ dev = [
     # also stays green without this, but listing it here means
     # `pip install -e .[dev]` exercises the MCP surface in CI.
     "fastmcp>=2.0",
+    # tests of notify=True send to a listener on 127.0.0.1
+    "scitex-notification>=0.9.0; python_version >= '3.10'",
     # tests/integration/test_notebook_session.py executes real notebooks
     # in real kernels (headless nbconvert / nbclient)
     "ipykernel",
@@ -77,7 +81,7 @@ docs = [
     "sphinx-autodoc-typehints>=1.25",
 ]
 all = [
-    "scitex-session[dev,docs,mcp]",
+    "scitex-session[dev,docs,mcp,notify]",
 ]
 
 [project.scripts]

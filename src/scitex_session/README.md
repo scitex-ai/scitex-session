@@ -97,7 +97,8 @@ Close experiment session and finalize logging. Note: The decorator handles this 
 Parameters:
 - CONFIG: Configuration dictionary from start()
 - message: Completion message (default: ':)')
-- notify: Send notification (default: False)
+- notify: Send one notice with scitex-notification, to the backend set in
+  `SCITEX_NOTIFICATION_DEFAULT_BACKEND` (default: False)
 - verbose: Print verbose output (default: True)
 - exit_status: 0=success, 1=error, None=finished
 

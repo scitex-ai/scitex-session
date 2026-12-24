@@ -14,24 +14,12 @@ from pathlib import Path
 
 from scitex_logging import getLogger
 
-
-def scitex_utils_notify(*args, **kwargs):
-    """Best-effort notify shim. Calls ``scitex.utils._notify.notify`` when
-    the umbrella ``scitex`` package is installed; otherwise silently no-ops
-    so session lifecycle keeps working in standalone mode.
-    """
-    try:
-        from scitex.utils._notify import notify as _notify
-    except ImportError:
-        return None
-    return _notify(*args, **kwargs)
-
-
 from .._manager import get_global_session_manager
 from ._config import save_configs
 from ._config_access import finish_config_access
 from ._io_scope import close_io_scope, io_scope_failures
-from ._utils import args_to_str, escape_ansi_from_log_files, process_timestamp
+from ._notice import send_notice
+from ._utils import escape_ansi_from_log_files, process_timestamp
 
 logger = getLogger(__name__)
 
@@ -207,7 +195,9 @@ def close(
     message : str, default=':)'
         Completion message
     notify : bool, default=False
-        Whether to send notification
+        Send one notice with scitex-notification (``scitex-session[notify]``)
+        to the backend set in ``SCITEX_NOTIFICATION_DEFAULT_BACKEND``. When it
+        cannot be sent, one warning says why; the session does not fail.
     verbose : bool, default=True
         Whether to print verbose output
     exit_status : int, optional
@@ -291,25 +281,8 @@ def close(
         log_files = _glob(_os.path.join(str(CONFIG["SDIR_RUN"]), "logs", "*.log"))
         escape_ansi_from_log_files(log_files)
 
-        if CONFIG.get("ARGS"):
-            message += f"\n{args_to_str(CONFIG.get('ARGS'))}"
-
         if notify:
-            try:
-                message = (
-                    "[DEBUG]\n" + str(message)
-                    if CONFIG.get("DEBUG", False)
-                    else str(message)
-                )
-                scitex_utils_notify(
-                    message=message,
-                    ID=CONFIG["ID"],
-                    file=CONFIG.get("FILE"),
-                    attachment_paths=log_files,
-                    verbose=verbose,
-                )
-            except Exception as e:
-                logger.error("%s", e)
+            _announce(CONFIG, message, exit_status)
 
         # Close session
         session_manager = get_global_session_manager()
@@ -328,6 +301,26 @@ def close(
         if sys:
             _close_streams(sys)
             _restore_streams(sys, restore)
+
+
+def _announce(CONFIG, message, exit_status) -> None:
+    """Send the notice asked for with ``notify=True``, or warn once why not.
+
+    The arguments of the run are left out: one may be a token, and the backend
+    may be a chat. They are in the run directory the notice names.
+    """
+    failed = exit_status == 1
+    problem = send_notice(
+        f"{'[DEBUG] ' if CONFIG.get('DEBUG', False) else ''}{message}\n"
+        f"Script: {CONFIG.get('FILE')}\n"
+        f"Results: {CONFIG.get('SDIR_RUN')}",
+        title="SciTeX session failed" if failed else "SciTeX session finished",
+        level="error" if failed else "info",
+    )
+    if problem:
+        logger.warning(
+            "The notice asked for with notify=True was not sent: %s", problem
+        )
 
 
 def _restore_streams(sys, restore) -> None:

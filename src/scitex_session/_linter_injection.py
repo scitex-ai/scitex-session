@@ -11,8 +11,8 @@ one" live here:
   seen, outside ``src/`` (use the injected ``logger``)
 
 Moved from the scitex-dev engine (I006, P010, and the P005 emitter; P005's
-declaration moves from figrecipe) with NO behaviour change: metadata is
-verbatim and detection mirrors the engine exactly, including its
+declaration moves from figrecipe): metadata is verbatim, except that P005 and
+P010 no longer need the umbrella ``scitex``, and detection mirrors the engine exactly, including its
 order-dependence (P005 fires for ``print`` calls visited after the first
 session-decorated function is entered, as the engine's visitor did).
 scitex-dev's handover table names scitex-session as the owner, so the engine
@@ -24,6 +24,8 @@ from __future__ import annotations
 
 import ast
 from pathlib import Path
+
+from ._linter_rules._session_names import is_session_decorated, session_names
 
 __all__ = ["I006_SPEC", "P005_SPEC", "P010_SPEC", "bind_injection_checker"]
 
@@ -56,7 +58,7 @@ P010_SPEC = dict(
         "Font sizes come from SCITEX_STYLE — drop per-call `fontsize=` "
         "(see STX-P007). Set labels with `ax.set_xyt(x, y, t)` (STX-FM010)."
     ),
-    requires="scitex",
+    requires="",  # only fires next to a session function
 )
 
 P005_SPEC = dict(
@@ -65,7 +67,7 @@ P005_SPEC = dict(
     category="plot",
     message="`print()` inside @stx.session — use `logger` for tracked logging",
     suggestion="Replace `print(msg)` with `logger.info(msg)` (injected by @stx.session).",
-    requires="scitex",
+    requires="",  # only fires next to a session function
 )
 
 
@@ -73,7 +75,7 @@ def _is_figrecipe_module(name) -> bool:
     return name == "figrecipe" or (name or "").startswith("figrecipe.")
 
 
-def bind_injection_checker(I006, P010, P005, spi, is_session_decorated):
+def bind_injection_checker(I006, P010, P005, spi):
     """Return the checker class emitting I006 / P010 / P005."""
 
     class SessionInjectionChecker(ast.NodeVisitor):
@@ -91,6 +93,7 @@ def bind_injection_checker(I006, P010, P005, spi, is_session_decorated):
             self._in_src = "src" in Path(filepath).parts
             self._imports = {}  # alias -> module path (as the engine records)
             self._has_session = False
+            self._session_names = frozenset()
             self._figrecipe_usages = []
 
         def _source(self, lineno):
@@ -110,6 +113,7 @@ def bind_injection_checker(I006, P010, P005, spi, is_session_decorated):
             )
 
         def visit_Module(self, node):
+            self._session_names = session_names(node)
             self.generic_visit(node)
             # P010 — only for scripts whose module declares a session main;
             # otherwise top-level figrecipe is the correct API.
@@ -137,7 +141,7 @@ def bind_injection_checker(I006, P010, P005, spi, is_session_decorated):
             self.generic_visit(node)
 
         def visit_FunctionDef(self, node):
-            if is_session_decorated(node):
+            if is_session_decorated(node, self._session_names):
                 self._has_session = True
             self.generic_visit(node)
 

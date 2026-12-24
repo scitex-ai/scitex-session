@@ -1,12 +1,13 @@
 """Tests for scitex_session._linter_plugin — the @stx.session structure rules.
 
-STX-S001/S003/S004/S006 moved here from the scitex-dev engine with no
-behaviour change, so these tests pin the engine's exact behaviour and the
-metadata identical to the engine's compatibility copy.
+STX-S001/S003/S004/S006 moved here from the scitex-dev engine with the
+same metadata, except `requires`: they also work without the umbrella `scitex`.
 """
 
 import ast
+from dataclasses import replace
 
+import pytest
 from scitex_dev.linter import spi
 from scitex_dev.linter.config import LinterConfig
 
@@ -21,9 +22,8 @@ _IDS = ("STX-S001", "STX-S003", "STX-S004", "STX-S006")
 
 
 class _Checker(_bind_checker(make_rules(spi.Rule), spi)):
-    # The umbrella `scitex` (the rules' `requires`) may be absent in this
-    # env; pin availability so the checker's own logic is what is tested.
-    available = {"scitex": True}
+    # The rules must work without the umbrella `scitex`.
+    available = {"scitex": False}
 
 
 def _findings(source, filepath="run_analysis.py", config=None):
@@ -44,16 +44,48 @@ def test_plugin_rules_match_engine_compatibility_copy():
     from scitex_dev.linter.rules import ALL_RULES
 
     # Act
-    declared = {r.id: r for r in get_plugin()["rules"]}
+    declared = {r.id: replace(r, requires="") for r in get_plugin()["rules"]}
     # Assert — delete together with the engine copy once the handover ends.
     assert {rid: declared[rid] for rid in (*_IDS, "STX-S008")} == {
-        rid: ALL_RULES[rid] for rid in (*_IDS, "STX-S008")
+        rid: replace(ALL_RULES[rid], requires="") for rid in (*_IDS, "STX-S008")
     }
 
 
 def test_main_guard_without_session_decorator_reports_s001():
     # Arrange
     source = "def main():\n    return 0\n\nif __name__ == '__main__':\n    main()\n"
+    # Act
+    found = _findings(source)
+    # Assert
+    assert found == [("STX-S001", 1)]
+
+
+@pytest.mark.parametrize(
+    ("imported", "decorator"),
+    [
+        ("import scitex_session as sess", "sess.session"),
+        ("import scitex_session", "scitex_session.session"),
+        ("from scitex_session import session as tracked", "tracked"),
+    ],
+)
+def test_directly_imported_session_satisfies_s001(imported, decorator):
+    # Arrange
+    source = (
+        f"{imported}\n@{decorator}\ndef main({_FULL_SIGNATURE}):\n    return 0\n"
+        "if __name__ == '__main__':\n    main()\n"
+    )
+    # Act
+    found = _findings(source)
+    # Assert
+    assert found == []
+
+
+def test_same_name_from_another_package_is_no_session():
+    # Arrange
+    source = (
+        "import requests as sess\n@sess.session\ndef main():\n    return 0\n"
+        "if __name__ == '__main__':\n    main()\n"
+    )
     # Act
     found = _findings(source)
     # Assert

@@ -32,6 +32,12 @@ The console script is installed by `pip install scitex-session` via the
 Compress every session-shaped directory under `ROOT` into one archive
 each. **Dry-run by default** — review the plan before writing.
 
+With `--execute` each source directory is **deleted** once its archive is
+written and checked. Add `--no-remove-src` to keep them.
+
+Only directories named exactly `<ID>` match. A run of `@session` is named
+`<ID>-<function>` (`…_HmH5-main`) and is skipped.
+
 ```bash
 scitex-session-archive compress script_out/FINISHED_SUCCESS \
     --older-than-days 30 \
@@ -44,16 +50,17 @@ scitex-session-archive compress script_out/FINISHED_SUCCESS \
 | `--older-than-days N` | `None`      | Only compress sessions older than `N` days.             |
 | `--format FMT`        | `tar.gz`    | One of `tar.gz` / `tar` / `tar.xz`.                     |
 | `--pattern STR`       | `None`      | Substring filter on session-dir names.                  |
-| `--remove-src`        | `True`      | Delete source dir after a verified archive write.       |
+| `--remove-src`        | `True`      | Delete source dir after a verified archive write; `--no-remove-src` keeps it. |
 | `--dry-run`           | `True`      | Pass `--no-dry-run` or `--execute` to actually write.   |
 | `--max-dirs N`        | `10000`     | Safety cap. `0` disables.                               |
+| `--track-bytes`       | `False`     | Fill `bytes_in` / `bytes_out`; without it both stay 0.  |
 | `--verbose`           | off         | DEBUG-level logging on stderr.                          |
 
 Prints a one-line summary on stdout through shared SciTeX logging.
 The payload below omits the logging prefix; diagnostics go to stderr:
 
 ```text
-compress (executed): scanned=42, candidates=12, archived=12, skipped=0, failed=0, bytes_in=4194304, bytes_out=812345
+compress (executed): scanned=42, candidates=12, archived=12, skipped=0, failed=0, bytes_in=0, bytes_out=0
 ```
 
 ## `extract`

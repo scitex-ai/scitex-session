@@ -129,7 +129,7 @@ Parameters:
 - Auto-generates save directories
 - RUNNING/ for active sessions
 - FINISHED/ for completed sessions
-- FINISHED_SUCOLORSESS/ and FINISHED_ERROR/ based on exit status
+- FINISHED_SUCCESS/ and FINISHED_ERROR/ based on exit status
 
 ### Configuration Management
 
@@ -188,7 +188,7 @@ info = manager.get_session(session_id)
 │           ├── CONFIG.pkl
 │           └── CONFIG.yaml
 ├── FINISHED/
-├── FINISHED_SUCOLORSESS/
+├── FINISHED_SUCCESS/
 └── FINISHED_ERROR/
 ```
 

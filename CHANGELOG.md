@@ -7,6 +7,17 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-24
+
+### Fixed
+
+- `scitex-session-archive compress --execute --no-remove-src` keeps the original
+  directories. The option was read and ignored: they were deleted once their archive was
+  checked. `archive_existing(..., remove_src=False)` and the MCP tool of the same name take
+  the choice too. The default stays: delete.
+- The skill pages name the folders, parameters and options that exist: `rngg`,
+  `FINISHED_ERROR/`, `<ID>-<function>`, `--track-bytes`, `SCITEX_NOTEBOOK_PATH`.
+
 ## [0.9.1] - 2026-12-24
 
 ### Fixed

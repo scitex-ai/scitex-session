@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -187,6 +188,18 @@ class TestRegisteredTools:
 
 class TestArchiveExistingTool:
     """``archive_existing`` tool returns a JSON summary against real dirs."""
+
+    def test_remove_src_false_keeps_the_directory(self, tmp_path: Path):
+        # Arrange
+        source = tmp_path / "2025Y-11M-12D-09h57m48s_KEEP"
+        source.mkdir()
+        (source / "log.txt").write_bytes(os.urandom(4_096))
+        # Act
+        _call_tool(
+            "archive_existing", root=str(tmp_path), dry_run=False, remove_src=False
+        )
+        # Assert
+        assert (source / "log.txt").is_file()
 
     def test_dry_run_summary_has_expected_keys(self, tmp_path: Path):
         # Arrange — empty root, dry-run.

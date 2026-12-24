@@ -7,6 +7,23 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `@stx.session(notify=True)` sends its notice again. The function it called had left the
+  `scitex` package, and the error was swallowed, so nothing was sent and nothing was said.
+  scitex-notification sends it now (`pip install 'scitex-session[notify]'`), to the one
+  backend set in `SCITEX_NOTIFICATION_DEFAULT_BACKEND`. When it cannot be sent, one warning
+  says why and how to repair it; the run does not fail. Without `notify=True` nothing is
+  sent, as before.
+- The notice names the script and the run directory. It no longer carries the arguments of
+  the run or its log files, since the backend may be a chat.
+- The MCP tools `skills_list` and `skills_get` return the pages. They said that scitex-dev
+  was not installed, because they looked for its functions in the wrong place.
+
+### Added
+
+- A test that every module and name imported in the source exists, also those inside `try`.
+
 ## [0.9.2] - 2026-12-24
 
 ### Fixed

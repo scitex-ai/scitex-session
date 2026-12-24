@@ -7,6 +7,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.9.4] - 2026-12-25
+
 ### Fixed
 
 - The session rules (`STX-S001`, `S003`, `S004`, `S006`, `S011`, `P005`, `P010`) also run

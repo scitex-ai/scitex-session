@@ -7,6 +7,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- The tests of a release run on GitHub's machines, by the same workflow as the tests of a pull
+  request. The package is still built on our own machines, and only after every test passed.
+
 ### Fixed
 
 - The session rules (`STX-S001`, `S003`, `S004`, `S006`, `S011`, `P005`, `P010`) also run

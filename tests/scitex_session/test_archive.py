@@ -159,4 +159,32 @@ class TestCliHelp:
         assert "extract" in cp.stdout
 
 
+class TestCliCompressKeepsOriginals:
+    """compress --execute deletes the originals unless it is told to keep them."""
+
+    def test_no_remove_src_keeps_the_directory(self, tmp_path):
+        # Arrange
+        source = _make_session(tmp_path, _session_name("KEEP"))
+        # Act
+        _run_cli("compress", str(tmp_path), "--execute", "--no-remove-src")
+        # Assert
+        assert (source / "logs" / "stdout.log").is_file()
+
+    def test_no_remove_src_still_writes_the_archive(self, tmp_path):
+        # Arrange
+        _make_session(tmp_path, _session_name("KEEA"))
+        # Act
+        _run_cli("compress", str(tmp_path), "--execute", "--no-remove-src")
+        # Assert
+        assert (tmp_path / (_session_name("KEEA") + ".tar.gz")).is_file()
+
+    def test_without_the_option_the_directory_goes(self, tmp_path):
+        # Arrange
+        source = _make_session(tmp_path, _session_name("GONE"))
+        # Act
+        _run_cli("compress", str(tmp_path), "--execute")
+        # Assert
+        assert not source.exists()
+
+
 # EOF

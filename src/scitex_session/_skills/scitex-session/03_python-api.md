@@ -140,13 +140,13 @@ public for recovery scripts and the manual lifecycle below.
 
 ## `sess.SessionManager`
 
-Class form of the lifecycle. Useful for nested or multi-phase runs:
+A registry of sessions. It keeps their state; it does not run them:
 
 ```python
 mgr = sess.SessionManager()
-mgr.start()
-...
-mgr.close()
+mgr.create_session(session_id, config)
+mgr.get_active_sessions()
+mgr.close_session(session_id)
 ```
 
 ## Advanced / INTERNAL: `sess._start(...)` / `sess._run(...)`
@@ -178,7 +178,8 @@ into `_start`, so unknown kwargs raise `TypeError`.
 ## `sess.running2finished(...)`
 
 Promotes a `script_out/RUNNING/<id>/` directory to
-`script_out/FINISHED_SUCCESS/<id>/` (or `FINISHED_FAILURE/`). Called
+`script_out/FINISHED_SUCCESS/<id>/` (exit status 0), `FINISHED_ERROR/` (1) or
+`FINISHED/` (anything else). Called
 automatically by `close()`; exposed for recovery scripts.
 
 ## See also

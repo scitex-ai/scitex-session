@@ -73,7 +73,10 @@ def _build_parser() -> argparse.ArgumentParser:
         "--remove-src",
         action=argparse.BooleanOptionalAction,
         default=True,
-        help="Remove source dir after a verified archive write.",
+        help=(
+            "Remove source dir after a verified archive write (default); "
+            "--no-remove-src keeps it."
+        ),
     )
     p_c.add_argument(
         "--dry-run",
@@ -200,6 +203,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             max_dirs=max_dirs,
             track_bytes=args.track_bytes,
             use_fd=args.use_fd,
+            remove_src=args.remove_src,
         )
         mode = "dry-run" if args.dry_run else "executed"
         slogging.getConsole(__name__).info(_format_summary(f"compress ({mode})", summary))

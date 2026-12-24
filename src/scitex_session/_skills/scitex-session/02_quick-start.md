@@ -23,7 +23,7 @@ def main(
     CONFIG=sess.INJECTED,      # Loaded from ./config/*.yaml
     plt=sess.INJECTED,         # Pre-configured matplotlib
     logger=sess.INJECTED,      # Session logger
-    rng=sess.INJECTED,         # Reproducible RandomStateManager
+    rngg=sess.INJECTED,        # Reproducible RandomStateManager
 ):
     """Docstring becomes --help."""
     threshold = CONFIG.ANALYSIS.THRESHOLD
@@ -65,10 +65,10 @@ Keep CLI arguments for inputs such as paths or subject ids.
 1. Parses `def main(...)` parameters as CLI flags (inputs only).
 2. Loads `./config/*.yaml` into `CONFIG` (a `DotDict`): the parameters.
 3. Configures matplotlib (`plt`) and stdlib `logging` (`logger`).
-4. Seeds a reproducible `RandomStateManager` (`rng`).
+4. Seeds a reproducible `RandomStateManager` (`rngg`).
 5. Runs the wrapped function.
-6. Writes outputs under `script_out/FINISHED_SUCCESS/<session_id>/`
-   (or `FINISHED_FAILURE/` on exception).
+6. Writes outputs under `script_out/FINISHED_SUCCESS/<session_id>-<function>/`
+   (or `FINISHED_ERROR/` on exception).
 
 ## Manual lifecycle (advanced / internal)
 

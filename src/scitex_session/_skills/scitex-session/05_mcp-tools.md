@@ -50,6 +50,8 @@ each. Dry-run by default.
   "root": "script_out/FINISHED_SUCCESS",
   "older_than_days": 30,
   "format": "tar.gz",
+  "track_bytes": true,   // without it bytes_in and bytes_out stay 0
+  "remove_src": false,   // default true: delete each directory once its archive is checked
   "dry_run": false
 }
 // returns (JSON string)

@@ -55,7 +55,7 @@ def _list_tool_names() -> set[str]:
     return asyncio.run(_run())
 
 
-def _call_tool(name: str, **kwargs):
+def _call_tool(name: str, /, **kwargs):
     """Invoke a tool on the module-level mcp instance and normalise the result.
 
     Uses the in-memory FastMCP 2.x ``Client``. ``call_tool`` returns a
@@ -184,6 +184,42 @@ class TestRegisteredTools:
         names = _list_tool_names()
         # Assert
         assert "skills_get" in names
+
+    def test_skills_list_finds_the_pages_of_this_package(self):
+        # Arrange
+        tool = "skills_list"
+        # Act
+        listed = _call_tool(tool)
+        # Assert
+        assert "error" not in listed
+
+    def test_skills_get_returns_the_page(self):
+        # Arrange
+        name = "01_installation"
+        # Act
+        page = _call_tool("skills_get", name=name)
+        # Assert
+        assert "pip install scitex-session" in page["content"]
+
+
+class TestSkillsTools:
+    """The skills tools read this package's own pages through scitex-dev."""
+
+    def test_skills_list_names_this_package(self):
+        # Arrange
+        package = "scitex-session"
+        # Act
+        listed = _call_tool("skills_list")
+        # Assert
+        assert package in listed
+
+    def test_skills_get_returns_the_main_page(self):
+        # Arrange
+        heading = "name: scitex-session"
+        # Act
+        page = _call_tool("skills_get")
+        # Assert
+        assert heading in page["content"]
 
 
 class TestArchiveExistingTool:

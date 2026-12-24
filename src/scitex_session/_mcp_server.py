@@ -298,7 +298,7 @@ async def skills_list() -> str:
         JSON-encoded ``{"skills": [{"name": ..., "description": ...}, ...]}``.
     """
     try:
-        from scitex_dev import list_skills
+        from scitex_dev.ecosystem import list_skills
     except ImportError:
         # scitex_dev is optional — surface a clear message rather than crashing.
         return json.dumps(
@@ -327,7 +327,7 @@ async def skills_get(name: Optional[str] = None) -> str:
         JSON-encoded ``{"name": ..., "content": ...}``.
     """
     try:
-        from scitex_dev import get_skill
+        from scitex_dev.ecosystem import get_skill
     except ImportError:
         return json.dumps(
             {

@@ -8,9 +8,9 @@ from __future__ import annotations
 import os as _os
 from contextlib import nullcontext
 from pathlib import Path
+from sys import exc_info as _exc_info
 from typing import Any, Dict, List, Optional, Tuple, Union
 
-from scitex_dev import try_import_optional
 from scitex_dict import DotDict
 from scitex_logging import getLogger
 from scitex_repro import RandomStateManager
@@ -43,14 +43,10 @@ from ._utils import (
 
 logger = getLogger(__name__)
 
-# For development code flow analysis
-analyze_code_flow = try_import_optional(
-    "scitex_dev._analyze_code_flow", "analyze_code_flow"
-)
-if analyze_code_flow is None:
 
-    def analyze_code_flow(file):
-        return "Code flow analysis not available"
+def analyze_code_flow(file):
+    """What ``show_execution_flow=True`` prints; scitex-dev dropped the analysis."""
+    return "Code flow analysis not available"
 
 
 #: Output-anchor stems for sessions entered without a script file.
@@ -284,6 +280,7 @@ def start(
         # ipykernel that silently routed every later cell's output to the
         # finished cell (the tee has no ``set_parent``).
         restore = {"streams": (sys.stdout, sys.stderr)}
+        restore["handled"] = _exc_info()[1]  # see _close._outcome
         sys.stdout, sys.stderr = tee(sys, sdir=sdir, verbose=verbose)
         restore["tees"] = (sys.stdout, sys.stderr)
 

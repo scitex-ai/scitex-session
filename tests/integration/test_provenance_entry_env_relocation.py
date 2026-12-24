@@ -328,7 +328,7 @@ def _relocated(path: str, relocations: list) -> str:
     [
         ("ok", "FINISHED_SUCCESS", 0),
         ("raise", "FINISHED_ERROR", 1),
-        ("two", "FINISHED", None),
+        ("two", "FINISHED_ERROR", None),
     ],
 )
 class TestRunDirOutputsAreReportedAtTheirFinalPath:

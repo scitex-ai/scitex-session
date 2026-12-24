@@ -7,6 +7,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-24
+
 ### Fixed
 
 - A clean run no longer ends with "save of .../CONFIGS/CONFIG.pkl happened outside any

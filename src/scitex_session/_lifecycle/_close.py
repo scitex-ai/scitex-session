@@ -8,46 +8,60 @@ from __future__ import annotations
 import os
 import os as _os
 import shutil
+import sys as _sys
 import time
 from glob import glob as _glob
 from pathlib import Path
 
 from scitex_logging import getLogger
 
-
-def scitex_utils_notify(*args, **kwargs):
-    """Best-effort notify shim. Calls ``scitex.utils._notify.notify`` when
-    the umbrella ``scitex`` package is installed; otherwise silently no-ops
-    so session lifecycle keeps working in standalone mode.
-    """
-    try:
-        from scitex.utils._notify import notify as _notify
-    except ImportError:
-        return None
-    return _notify(*args, **kwargs)
-
-
 from .._manager import get_global_session_manager
 from ._config import save_configs
 from ._config_access import finish_config_access
 from ._io_scope import close_io_scope, io_scope_failures
-from ._utils import args_to_str, escape_ansi_from_log_files, process_timestamp
+from ._notice import send_notice
+from ._utils import escape_ansi_from_log_files, process_timestamp
 
 logger = getLogger(__name__)
+
+
+def exit_status_of(error: BaseException) -> int:
+    """The process exit status Python itself gives for an uncaught ``error``."""
+    if isinstance(error, SystemExit):
+        if error.code is None:
+            return 0
+        return error.code if isinstance(error.code, int) else 1
+    return 130 if isinstance(error, KeyboardInterrupt) else 1
+
+
+def _outcome(exit_status, handled=None) -> int:
+    """The status observers are told; ``None`` means the caller did not say.
+
+    ``finally: close(CONFIG)`` cannot say. An exception on its way through
+    that ``finally`` is then the outcome, and without one the run succeeded.
+    ``handled`` is the exception that was already being handled at the start
+    of the session (one started inside an ``except`` block): not the run's.
+    """
+    if exit_status is not None:
+        return exit_status
+    error = _sys.exc_info()[1]
+    if error is None or error is handled:
+        return 0
+    return exit_status_of(error)
 
 
 def finished_run_dir(sdir_run, exit_status=None) -> str:
     """Final location of a run directory ``.../RUNNING/<ID>/`` for a status.
 
-    ``0`` -> ``FINISHED_SUCCESS``, ``1`` -> ``FINISHED_ERROR``, anything else
-    -> ``FINISHED``.
+    ``0`` -> ``FINISHED_SUCCESS``, ``None`` (not told) -> ``FINISHED``, any
+    other status -> ``FINISHED_ERROR``.
     """
     if exit_status == 0:
         status_dir = "FINISHED_SUCCESS/"
-    elif exit_status == 1:
-        status_dir = "FINISHED_ERROR/"
-    else:
+    elif exit_status is None:
         status_dir = "FINISHED/"
+    else:
+        status_dir = "FINISHED_ERROR/"
     run = str(sdir_run)
     if not run.endswith("/"):
         run += "/"
@@ -74,7 +88,7 @@ def running2finished(
     CONFIG : dict
         Session configuration dictionary
     exit_status : int, optional
-        Exit status code (0=success, 1=error, None=finished)
+        Exit status code (0=success, None=finished, other=error)
     remove_src_dir : bool, default=True
         Whether to remove source directory after copy
     max_wait : int, default=60
@@ -88,6 +102,12 @@ def running2finished(
     -------
     dict
         Updated configuration with new SDIR
+
+    Raises
+    ------
+    OSError
+        The directory could not be moved. What was copied so far stays, and
+        so does the source.
     """
     dest_dir = finished_run_dir(CONFIG["SDIR_RUN"], exit_status)
     src_dir = str(CONFIG["SDIR_RUN"])
@@ -108,7 +128,18 @@ def running2finished(
         while not _os.path.exists(dest_dir) and time.time() - start_time < max_wait:
             time.sleep(0.1)
         if _os.path.exists(dest_dir):
-            if exit_status == 1:
+            if remove_src_dir and not moved:
+                shutil.rmtree(src_dir)
+
+            # Cleanup RUNNING when empty
+            running_base = os.path.dirname(src_dir.rstrip("/"))
+            if remove_src_dir and os.path.basename(running_base) == "RUNNING":
+                try:
+                    os.rmdir(running_base)
+                except OSError:
+                    pass
+
+            if exit_status:
                 logger.error(
                     f"Script failed: {dest_dir}",
                 )
@@ -120,17 +151,6 @@ def running2finished(
                 logger.info(
                     f"Script finished: {dest_dir}",
                 )
-
-            if remove_src_dir and not moved:
-                shutil.rmtree(src_dir)
-
-            # Cleanup RUNNING when empty
-            running_base = os.path.dirname(src_dir.rstrip("/"))
-            if remove_src_dir and os.path.basename(running_base) == "RUNNING":
-                try:
-                    os.rmdir(running_base)
-                except OSError:
-                    pass
 
         else:
             logger.error(f"Copy operation timed out after {max_wait} seconds")
@@ -144,9 +164,9 @@ def running2finished(
             _archive_into(CONFIG, dest_dir, archive_format)
     except Exception as e:
         logger.error("%s", e)
+        raise
 
-    finally:
-        return CONFIG
+    return CONFIG
 
 
 def _rename_dir(src_dir: str, dest_dir: str) -> bool:
@@ -207,18 +227,30 @@ def close(
     message : str, default=':)'
         Completion message
     notify : bool, default=False
-        Whether to send notification
+        Send one notice with scitex-notification (``scitex-session[notify]``)
+        to the backend set in ``SCITEX_NOTIFICATION_DEFAULT_BACKEND``. When it
+        cannot be sent, one warning says why; the session does not fail.
     verbose : bool, default=True
         Whether to print verbose output
     exit_status : int, optional
-        Exit status code (0=success, 1=error, None=finished)
+        Exit status code (0=success, None=finished, other=error). When it is
+        ``None``, the close hooks are told of an exception that is on its way
+        through the ``finally`` that calls ``close``, else of a success.
     archive_format : str, optional
         If set (e.g. "tar.gz"), replace the FINISHED dest dir with a
         single archive file. ``None`` (default) preserves the original
         copytree-only behavior bit-for-bit.
+
+    Raises
+    ------
+    OSError
+        The run directory could not be moved. The session is closed all the
+        same, as failed, and its record says where the files are.
     """
+    outcome = _outcome(exit_status, (CONFIG.get("_sys_restore") or {}).get("handled"))
     sys = None
     hooks_fired = False
+    recorded = False
     session_id = CONFIG.get("ID")
     try:
         CONFIG.EXIT_STATUS = exit_status
@@ -251,7 +283,13 @@ def close(
 
         # RUNNING to FINISHED (archiving, if any, comes after the hooks)
         running_dir = _real_dir(CONFIG["SDIR_RUN"])
-        CONFIG = running2finished(CONFIG, exit_status=exit_status)
+        move_error = None
+        try:
+            CONFIG = running2finished(CONFIG, exit_status=exit_status)
+        except OSError as e:  # shutil.Error is one too
+            move_error = e  # raised once the session is closed
+            outcome = outcome or 1
+            CONFIG["EXIT_STATUS"] = outcome
         final_dir = _real_dir(CONFIG["SDIR_RUN"])
         relocations = []
         if final_dir != running_dir and _os.path.isdir(final_dir):
@@ -266,7 +304,7 @@ def close(
             CONFIG, relocations, final_dir, config_access=config_access
         )
         hooks_fired = True
-        close_failures = _stop_verification(exit_status, close_metadata)
+        close_failures = _stop_verification(outcome, close_metadata)
 
         hook_failures = list(CONFIG.get("_HOOK_FAILURES") or []) + close_failures
         CONFIG["_HOOK_FAILURES"] = hook_failures
@@ -291,43 +329,55 @@ def close(
         log_files = _glob(_os.path.join(str(CONFIG["SDIR_RUN"]), "logs", "*.log"))
         escape_ansi_from_log_files(log_files)
 
-        if CONFIG.get("ARGS"):
-            message += f"\n{args_to_str(CONFIG.get('ARGS'))}"
-
         if notify:
-            try:
-                message = (
-                    "[DEBUG]\n" + str(message)
-                    if CONFIG.get("DEBUG", False)
-                    else str(message)
-                )
-                scitex_utils_notify(
-                    message=message,
-                    ID=CONFIG["ID"],
-                    file=CONFIG.get("FILE"),
-                    attachment_paths=log_files,
-                    verbose=verbose,
-                )
-            except Exception as e:
-                logger.error("%s", e)
+            _announce(CONFIG, message, outcome)
 
         # Close session
-        session_manager = get_global_session_manager()
-        session_manager.close_session(
-            CONFIG["ID"], exit_code=exit_status or 0, fire_hooks=False
-        )
+        _record_closed(session_id, outcome)
+        recorded = True
+        if move_error is not None:
+            raise move_error
 
     finally:
         # Observers must always see the session end, even when closing
         # failed before the hooks were reached (their run record would
-        # otherwise stay "running" forever).
+        # otherwise stay "running" forever) — and as a failure, since then
+        # an error is on its way out of here.
         if not hooks_fired:
-            _stop_verification(exit_status, None)
+            _stop_verification(outcome or 1, None)
+        if not recorded:
+            _record_closed(session_id, outcome or 1)
         close_io_scope(session_id)
         # Only close if they're custom file objects (Tee objects)
         if sys:
             _close_streams(sys)
             _restore_streams(sys, restore)
+
+
+def _record_closed(session_id, exit_code: int) -> None:
+    get_global_session_manager().close_session(
+        session_id, exit_code=exit_code, fire_hooks=False
+    )
+
+
+def _announce(CONFIG, message, exit_status) -> None:
+    """Send the notice asked for with ``notify=True``, or warn once why not.
+
+    The arguments of the run are left out: one may be a token, and the backend
+    may be a chat. They are in the run directory the notice names.
+    """
+    failed = bool(exit_status)
+    problem = send_notice(
+        f"{'[DEBUG] ' if CONFIG.get('DEBUG', False) else ''}{message}\n"
+        f"Script: {CONFIG.get('FILE')}\n"
+        f"Results: {CONFIG.get('SDIR_RUN')}",
+        title="SciTeX session failed" if failed else "SciTeX session finished",
+        level="error" if failed else "info",
+    )
+    if problem:
+        logger.warning(
+            "The notice asked for with notify=True was not sent: %s", problem
+        )
 
 
 def _restore_streams(sys, restore) -> None:
@@ -435,7 +485,7 @@ def _close_streams(sys) -> None:
         pass
 
 
-def _stop_verification(exit_status: int, metadata=None) -> list:
+def _stop_verification(exit_code: int, metadata=None) -> list:
     """Fire the session-close hooks (e.g. clew lineage).
 
     Dispatches via the acyclic registry; session never imports the
@@ -446,9 +496,9 @@ def _stop_verification(exit_status: int, metadata=None) -> list:
     """
     from .._hooks import _fire_session_close_hooks
 
-    status = "success" if exit_status == 0 else "failed"
+    status = "success" if exit_code == 0 else "failed"
     return _fire_session_close_hooks(
-        status=status, exit_code=exit_status or 0, metadata=metadata
+        status=status, exit_code=exit_code, metadata=metadata
     )
 
 

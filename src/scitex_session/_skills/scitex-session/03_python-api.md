@@ -138,6 +138,11 @@ Sentinel sigil for parameters the decorator should fill. Distinct from
 Finalizer for the lifecycle. The decorator calls it automatically; it is
 public for recovery scripts and the manual lifecycle below.
 
+Without `exit_status` the run goes to `FINISHED/`, and the close hooks are told
+how it ended: an exception on its way through the `finally` that calls `close`
+is a failure, otherwise it is a success. A run directory that cannot be moved
+out of `RUNNING/` is a failure (exit code 1, or the code of the script).
+
 ## `sess.SessionManager`
 
 A registry of sessions. It keeps their state; it does not run them:

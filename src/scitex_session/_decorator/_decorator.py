@@ -51,7 +51,9 @@ def session(
     agg : bool, default True
         Use matplotlib's Agg backend (non-interactive).
     notify : bool, default False
-        Send notification on completion.
+        Send one notice on completion, with scitex-notification
+        (``pip install 'scitex-session[notify]'``) to the backend set in
+        ``SCITEX_NOTIFICATION_DEFAULT_BACKEND``.
     sdir_suffix : str, optional
         Suffix for the output directory name (defaults to function name).
     archive_format : str, optional

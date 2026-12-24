@@ -6,6 +6,7 @@ including its order-dependence for P005.
 """
 
 import ast
+from dataclasses import replace
 
 from scitex_dev.linter import spi
 from scitex_dev.linter.config import LinterConfig
@@ -16,12 +17,11 @@ from scitex_session._linter_injection import (
     P010_SPEC,
     bind_injection_checker,
 )
-from scitex_session._linter_plugin import _is_session_decorated
 
 _RULES = tuple(spi.Rule(**s) for s in (I006_SPEC, P010_SPEC, P005_SPEC))
 
 
-class _Checker(bind_injection_checker(*_RULES, spi, _is_session_decorated)):
+class _Checker(bind_injection_checker(*_RULES, spi)):
     # The rules' `requires` (umbrella scitex) may be absent here.
     available = {"scitex": True}
 
@@ -51,9 +51,13 @@ def test_engine_metadata_is_unchanged_for_moved_engine_rules():
     from scitex_dev.linter.rules import ALL_RULES
 
     # Act
-    ours = {r.id: r for r in _RULES if r.id in ("STX-I006", "STX-P010")}
+    ours = {
+        r.id: replace(r, requires="")
+        for r in _RULES
+        if r.id in ("STX-I006", "STX-P010")
+    }
     # Assert — delete together with the engine copy once the handover ends.
-    assert ours == {rid: ALL_RULES[rid] for rid in ours}
+    assert ours == {rid: replace(ALL_RULES[rid], requires="") for rid in ours}
 
 
 def test_import_random_reports_i006():
@@ -90,3 +94,13 @@ def test_no_session_means_top_level_figrecipe_is_fine():
     found = _findings(source)
     # Assert
     assert found == []
+
+
+def test_session_script_reports_p005_and_p010_without_the_umbrella():
+    # Arrange
+    checker = _Checker(_SESSION.splitlines(), LinterConfig(), filepath="run_x.py")
+    checker.available = {"scitex": False}
+    # Act
+    checker.visit(ast.parse(_SESSION))
+    # Assert
+    assert sorted({i.rule.id for i in checker.issues}) == ["STX-P005", "STX-P010"]

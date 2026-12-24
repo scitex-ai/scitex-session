@@ -7,14 +7,14 @@ from scitex_dev.linter import spi
 from scitex_dev.linter.config import LinterConfig
 
 from scitex_session._linter_rules._never_called import S011_SPEC, bind_never_called_checker
-from scitex_session._linter_plugin import _is_session_decorated, get_plugin
+from scitex_session._linter_plugin import get_plugin
 
 
 class _Checker(
-    bind_never_called_checker(spi.Rule(**S011_SPEC), spi, _is_session_decorated)
+    bind_never_called_checker(spi.Rule(**S011_SPEC), spi)
 ):
-    # The umbrella `scitex` (the rule's `requires`) may be absent here.
-    available = {"scitex": True}
+    # The rule must work without the umbrella `scitex`.
+    available = {"scitex": False}
 
 
 _MAIN = "import scitex as stx\n\n\n@stx.session\ndef main():\n    return 0\n"

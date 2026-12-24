@@ -22,6 +22,7 @@ ecosystem `SCITEX_<MODULE>_*` naming rule (general skill
 |---|---|---|---|
 | `SCITEX_SESSION_OUT_DIR` | Redirect the whole session `_out` base off the script-adjacent default (see below). | `—` (unset ⇒ script-adjacent) | path |
 | `SCITEX_SESSION_PROJECT_ROOT` | Pin the project root recorded as run metadata `project_root` (the project/external boundary for provenance). An `@session(project_root=...)` argument wins over it. | `—` (unset ⇒ auto-detected, see `03_python-api.md`) | path (existing dir) |
+| `SCITEX_NOTEBOOK_PATH` | The running `.ipynb`, when it cannot be found from the kernel. | `—` (unset ⇒ auto-detected) | path |
 
 ## `SCITEX_SESSION_OUT_DIR`
 
@@ -53,6 +54,8 @@ The base then becomes:
 ```
 $SCITEX_SESSION_OUT_DIR/<script_stem>_out/RUNNING/<ID>/
 ```
+
+(For an `@session` run the last part is `<ID>-<function>`, e.g. `…_HmH5-main`.)
 
 so the **entire session lifecycle** — the `RUNNING/` tree, the
 running→finished `copytree`, and any `.tar.gz` archive — stays on the

@@ -32,14 +32,14 @@ class TestCloseExitStatusMessage:
         # Assert
         assert "logger.info" in src
 
-    def test_close_source_branches_on_exit_status_one(self):
+    def test_close_source_branches_on_a_failing_exit_status(self):
         # Arrange
         from scitex_session._lifecycle import _close
 
         # Act
         src = inspect.getsource(_close)
         # Assert
-        assert "exit_status == 1" in src
+        assert "if exit_status:" in src
 
     def test_close_source_branches_on_exit_status_zero(self):
         # Arrange

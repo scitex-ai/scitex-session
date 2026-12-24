@@ -9,6 +9,28 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **A run that ends with `sys.exit(7)` or Ctrl-C is recorded as failed.** It went to
+  `FINISHED_SUCCESS/` and the close hooks (such as scitex-clew's) were told "success",
+  exit code 0. Released versions up to 0.9.1 are affected: every run whose script
+  reports an error by `sys.exit(<non-zero>)` or `sys.exit("message")`. A run stopped
+  with Ctrl-C has the status 130.
+- Every non-zero exit status goes to `FINISHED_ERROR/`. Only 1 did; `return 2` went to
+  `FINISHED/`.
+- A run directory that cannot be moved out of `RUNNING/` is an error of the run. It was
+  one log line, and the process ended with exit code 0. The session is still closed and
+  recorded first, and an exception of the script itself is never replaced.
+- `compress --no-remove-src` keeps the session directories. The option was read and
+  ignored, and the directories were deleted after archiving. `archive_existing` and its
+  MCP tool have the parameter `remove_src` too.
+- The MCP tools `skills_list` and `skills_get` return the skill pages again. They answered
+  "scitex_dev not installed" beside an installed scitex-dev, which had moved the functions.
+- The imperative runner accepts a function without parameters and options such as
+  `agg=` or `seed=`; closing the session stopped with a `TypeError`.
+
+## [0.9.1] - 2026-12-24
+
+### Fixed
+
 - A clean run no longer ends with "save of .../CONFIGS/CONFIG.pkl happened outside any
   provenance scope". The session ended its recording window before it saved its own
   configuration, so every run showed a warning that meant nothing.

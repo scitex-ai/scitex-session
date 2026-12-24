@@ -99,7 +99,7 @@ Parameters:
 - message: Completion message (default: ':)')
 - notify: Send notification (default: False)
 - verbose: Print verbose output (default: True)
-- exit_status: 0=success, 1=error, None=finished
+- exit_status: 0=success, None=finished, any other value=error
 
 ## Features
 

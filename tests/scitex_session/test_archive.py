@@ -77,6 +77,26 @@ class TestCliCompressDryRun:
         assert list(tmp_path.glob("*.tar.gz")) == []
 
 
+class TestCliCompressNoRemoveSrc:
+    """compress --execute --no-remove-src archives and keeps the directory."""
+
+    def test_no_remove_src_keeps_the_session_directory(self, tmp_path):
+        # Arrange
+        session = _make_session(tmp_path, _session_name("KEEP"))
+        # Act
+        _run_cli("compress", str(tmp_path), "--execute", "--no-remove-src")
+        # Assert
+        assert (session / "logs" / "stdout.log").is_file()
+
+    def test_no_remove_src_writes_the_archive(self, tmp_path):
+        # Arrange
+        _make_session(tmp_path, _session_name("KEPA"))
+        # Act
+        _run_cli("compress", str(tmp_path), "--execute", "--no-remove-src")
+        # Assert
+        assert len(list(tmp_path.glob("*.tar.gz"))) == 1
+
+
 class TestCliCompressExecute:
     """compress --execute writes archives and removes source dirs."""
 

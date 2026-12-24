@@ -39,15 +39,15 @@ logger = getLogger(__name__)
 def finished_run_dir(sdir_run, exit_status=None) -> str:
     """Final location of a run directory ``.../RUNNING/<ID>/`` for a status.
 
-    ``0`` -> ``FINISHED_SUCCESS``, ``1`` -> ``FINISHED_ERROR``, anything else
-    -> ``FINISHED``.
+    ``0`` -> ``FINISHED_SUCCESS``, ``None`` (not told) -> ``FINISHED``, any
+    other status -> ``FINISHED_ERROR``.
     """
     if exit_status == 0:
         status_dir = "FINISHED_SUCCESS/"
-    elif exit_status == 1:
-        status_dir = "FINISHED_ERROR/"
-    else:
+    elif exit_status is None:
         status_dir = "FINISHED/"
+    else:
+        status_dir = "FINISHED_ERROR/"
     run = str(sdir_run)
     if not run.endswith("/"):
         run += "/"
@@ -74,7 +74,7 @@ def running2finished(
     CONFIG : dict
         Session configuration dictionary
     exit_status : int, optional
-        Exit status code (0=success, 1=error, None=finished)
+        Exit status code (0=success, None=finished, other=error)
     remove_src_dir : bool, default=True
         Whether to remove source directory after copy
     max_wait : int, default=60
@@ -88,6 +88,12 @@ def running2finished(
     -------
     dict
         Updated configuration with new SDIR
+
+    Raises
+    ------
+    OSError
+        The directory could not be moved. What was copied so far stays, and
+        so does the source.
     """
     dest_dir = finished_run_dir(CONFIG["SDIR_RUN"], exit_status)
     src_dir = str(CONFIG["SDIR_RUN"])
@@ -108,7 +114,7 @@ def running2finished(
         while not _os.path.exists(dest_dir) and time.time() - start_time < max_wait:
             time.sleep(0.1)
         if _os.path.exists(dest_dir):
-            if exit_status == 1:
+            if exit_status:
                 logger.error(
                     f"Script failed: {dest_dir}",
                 )
@@ -144,9 +150,9 @@ def running2finished(
             _archive_into(CONFIG, dest_dir, archive_format)
     except Exception as e:
         logger.error("%s", e)
+        raise
 
-    finally:
-        return CONFIG
+    return CONFIG
 
 
 def _rename_dir(src_dir: str, dest_dir: str) -> bool:
@@ -211,11 +217,17 @@ def close(
     verbose : bool, default=True
         Whether to print verbose output
     exit_status : int, optional
-        Exit status code (0=success, 1=error, None=finished)
+        Exit status code (0=success, None=finished, other=error)
     archive_format : str, optional
         If set (e.g. "tar.gz"), replace the FINISHED dest dir with a
         single archive file. ``None`` (default) preserves the original
         copytree-only behavior bit-for-bit.
+
+    Raises
+    ------
+    OSError
+        The run directory could not be moved. The session is closed all the
+        same, and its record says where the files are.
     """
     sys = None
     hooks_fired = False
@@ -251,7 +263,11 @@ def close(
 
         # RUNNING to FINISHED (archiving, if any, comes after the hooks)
         running_dir = _real_dir(CONFIG["SDIR_RUN"])
-        CONFIG = running2finished(CONFIG, exit_status=exit_status)
+        move_error = None
+        try:
+            CONFIG = running2finished(CONFIG, exit_status=exit_status)
+        except OSError as e:  # shutil.Error is one too
+            move_error = e  # raised once the session is closed
         final_dir = _real_dir(CONFIG["SDIR_RUN"])
         relocations = []
         if final_dir != running_dir and _os.path.isdir(final_dir):
@@ -316,6 +332,8 @@ def close(
         session_manager.close_session(
             CONFIG["ID"], exit_code=exit_status or 0, fire_hooks=False
         )
+        if move_error is not None:
+            raise move_error
 
     finally:
         # Observers must always see the session end, even when closing

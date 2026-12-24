@@ -126,6 +126,7 @@ async def archive_existing(
     max_dirs: Optional[int] = None,
     track_bytes: bool = False,
     use_fd: bool = True,
+    remove_src: bool = True,
 ) -> str:
     """Compress every session-shaped dir under ``root`` into a single archive each.
 
@@ -134,6 +135,7 @@ async def archive_existing(
     skips the per-session ``dir_size`` accounting; set True when you need
     ``bytes_in`` / ``bytes_out`` populated. ``use_fd=True`` (default)
     dispatches candidate enumeration to ``fd`` when installed.
+    ``remove_src=False`` keeps the directories beside their archives.
 
     Returns
     -------
@@ -151,6 +153,7 @@ async def archive_existing(
         max_dirs=max_dirs,
         track_bytes=track_bytes,
         use_fd=use_fd,
+        remove_src=remove_src,
     )
     return json.dumps(summary)
 
@@ -253,7 +256,7 @@ async def finalize_session(
     config : dict
         Session configuration. Must contain ``SDIR_RUN``.
     exit_status : int, optional
-        ``0`` → FINISHED_SUCCESS; ``1`` → FINISHED_ERROR; ``None`` → FINISHED.
+        ``0`` → FINISHED_SUCCESS; ``None`` → FINISHED; other → FINISHED_ERROR.
     remove_src_dir : bool, default True
         Remove the source ``RUNNING/<session>/`` after a verified copy.
     max_wait : int, default 60
@@ -293,23 +296,15 @@ async def skills_list() -> str:
     str
         JSON-encoded ``{"skills": [{"name": ..., "description": ...}, ...]}``.
     """
-    try:
-        from scitex_dev import list_skills
-    except ImportError:
-        # scitex_dev is optional — surface a clear message rather than crashing.
-        return json.dumps(
-            {
-                "skills": [],
-                "error": "scitex_dev not installed; install scitex-dev to enable skill discovery",
-            }
-        )
+    from scitex_dev.ecosystem import list_skills
+
     result = list_skills(package="scitex-session")
     return json.dumps(result, default=str)
 
 
 @_tool()
 async def skills_get(name: Optional[str] = None) -> str:
-    """Get the content of a skitex-session skill page (defaults to SKILL.md).
+    """Get the content of a scitex-session skill page (defaults to SKILL.md).
 
     Parameters
     ----------
@@ -322,16 +317,8 @@ async def skills_get(name: Optional[str] = None) -> str:
     str
         JSON-encoded ``{"name": ..., "content": ...}``.
     """
-    try:
-        from scitex_dev import get_skill
-    except ImportError:
-        return json.dumps(
-            {
-                "name": name,
-                "content": None,
-                "error": "scitex_dev not installed; install scitex-dev to enable skill discovery",
-            }
-        )
+    from scitex_dev.ecosystem import get_skill
+
     content = get_skill(package="scitex-session", name=name)
     return json.dumps({"name": name or "SKILL", "content": content}, default=str)
 

@@ -25,6 +25,31 @@ from ._cli import _create_parser
 _decorator_logger = getLogger(__name__)
 
 
+def _exit_status_of(error: BaseException) -> int:
+    """The process exit status Python itself gives for an uncaught ``error``."""
+    if isinstance(error, SystemExit):
+        if error.code is None:
+            return 0
+        return error.code if isinstance(error.code, int) else 1
+    return 130 if isinstance(error, KeyboardInterrupt) else 1
+
+
+def _takes_no_argument(func: Callable) -> bool:
+    try:
+        return not inspect.signature(func).parameters
+    except (TypeError, ValueError):  # a callable without a readable signature
+        return False
+
+
+def _log_cleanup_error(error: Exception) -> None:
+    try:
+        _decorator_logger.error(f"Session cleanup error: {error}")
+    except Exception:
+        getPlainConsole(__name__).emit(
+            f"Session cleanup error: {error}", stream=sys_module.stderr
+        )
+
+
 def _run_with_session(
     func: Callable,
     verbose: bool,
@@ -40,6 +65,11 @@ def _run_with_session(
     decorated function is called with no arguments. It generates the
     argparse from the function signature, starts a session, executes
     the function with injected globals, then closes the session.
+
+    However the function ends, the session is closed with that outcome:
+    ``sys.exit(7)`` and Ctrl-C are recorded as failures, not as success. An
+    error while closing is raised when the function had returned; otherwise
+    the function's own exception goes on and the closing error is logged.
     """
     # Get the calling file by walking the call stack outward past every
     # scitex_session / scitex_dev wrapper frame to the *user's* script.
@@ -110,6 +140,7 @@ def _run_with_session(
 
     exit_status = 0
     result = None
+    returned = False
 
     try:
         kwargs = vars(args)
@@ -162,13 +193,16 @@ def _run_with_session(
             exit_status = result
         else:
             exit_status = 0
+        returned = True
 
-    except Exception as e:
-        _decorator_logger.error(f"Error in {func.__name__}: {e}", exc_info=True)
-        exit_status = 1
+    except BaseException as e:
+        exit_status = _exit_status_of(e)
+        if isinstance(e, Exception):
+            _decorator_logger.error(f"Error in {func.__name__}: {e}", exc_info=True)
         raise
 
     finally:
+        cleanup_error = None
         # Close session with error handling.
         try:
             close(
@@ -179,17 +213,9 @@ def _run_with_session(
                 exit_status=exit_status,
                 archive_format=archive_format,
             )
-        except SystemExit:
-            raise
-        except KeyboardInterrupt:
-            raise
         except Exception as e:
-            try:
-                _decorator_logger.error(f"Session cleanup error: {e}")
-            except Exception:
-                getPlainConsole(__name__).emit(
-                    f"Session cleanup error: {e}", stream=sys_module.stderr
-                )
+            cleanup_error = e
+            _log_cleanup_error(e)
 
         # Final matplotlib cleanup (belt and suspenders).
         try:
@@ -198,6 +224,9 @@ def _run_with_session(
             _plt.close("all")
         except Exception:
             pass
+
+        if cleanup_error is not None and returned:
+            raise cleanup_error
 
     return result
 
@@ -221,12 +250,14 @@ def run(
     Parameters
     ----------
     func : callable
-        Function to run.
+        Function to run: with the parsed arguments as its one parameter, or
+        without parameters.
     parse_args : callable, optional
         Custom argument parser. If ``None``, an argparse parser is
         auto-generated from ``func``'s signature via :func:`_create_parser`.
     **session_kwargs
-        Forwarded to ``scitex_session.start`` / ``close``.
+        Forwarded to ``scitex_session.start``; ``verbose`` also reaches
+        ``close``.
 
     Returns
     -------
@@ -266,22 +297,30 @@ def run(
     )
 
     exit_status: int = 0
+    returned = False
     try:
-        if hasattr(args, "__dict__"):
+        if hasattr(args, "__dict__") and not _takes_no_argument(func):
             exit_status = func(args)
         else:
             exit_status = func()
         exit_status = exit_status or 0
-    except Exception as e:
-        _decorator_logger.error(f"Error: {e}", exc_info=True)
-        exit_status = 1
+        returned = True
+    except BaseException as e:
+        exit_status = _exit_status_of(e)
+        if isinstance(e, Exception):
+            _decorator_logger.error(f"Error: {e}", exc_info=True)
         raise
     finally:
-        close(
-            CONFIG=CONFIG,
-            exit_status=exit_status,
-            **session_kwargs,
-        )
+        try:
+            close(
+                CONFIG=CONFIG,
+                exit_status=exit_status,
+                verbose=session_kwargs.get("verbose", True),
+            )
+        except Exception as e:
+            if returned:
+                raise
+            _log_cleanup_error(e)
 
     return exit_status
 

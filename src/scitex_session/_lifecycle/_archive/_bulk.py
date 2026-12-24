@@ -30,6 +30,7 @@ def archive_existing(
     max_dirs: Optional[int] = None,
     track_bytes: bool = False,
     use_fd: bool = True,
+    remove_src: bool = True,
 ) -> dict:
     """Bulk compress every session-shaped child of ``root``.
 
@@ -47,6 +48,8 @@ def archive_existing(
         Forwarded to ``iter_session_candidates``. When True and ``fd``
         is installed, candidate enumeration uses the parallel
         subprocess path; otherwise the Python ``iterdir+stat`` path.
+    remove_src : bool, default True
+        Delete each directory after its archive is written and checked.
 
     Returns
     -------
@@ -114,7 +117,7 @@ def archive_existing(
 
         try:
             archive_path = archive_session_dir(
-                candidate, format=format, remove_src=True
+                candidate, format=format, remove_src=remove_src
             )
             summary["archived"] += 1
             if track_bytes:

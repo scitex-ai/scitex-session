@@ -7,6 +7,24 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **An option on the command line gives the function the value that was typed.** Every released
+  version up to 0.10.0 is affected, and `scitex.session` of the umbrella package before it.
+  - `--normalize` of a parameter `normalize: bool = True` switched it **off**. It is on now, and
+    `--no-normalize` switches it off. Every bool parameter has both forms, and `--normalize false`
+    is understood too. **Commands that used `--normalize` to switch something off must now say
+    `--no-normalize`**; for a while, typing the old form prints one line about the change.
+  - A parameter without annotation always got text: `zscore=False` with `--zscore False` was the
+    text `"False"`, which counts as true, and `alpha=0.05` with `--alpha 0.01` was `"0.01"`. It gets
+    the type of its default now (bool, number or path). A value that does not fit is refused with a
+    sentence: a bool takes `true` or `false`, and `count=3` takes whole numbers only. A default of
+    `None`, a list or a dict does not say the type; the value stays text.
+  - **Look at old runs** that were started with an option for a bool parameter whose default is
+    `True`, or for a parameter without annotation. Runs without options are right. The
+    value a run really used is in its `CONFIGS/CONFIG.yaml`, under `ARGS`; quoted `'False'` there
+    means that the function took it as true.
+
 ## [0.10.0] - 2026-12-25
 
 ### Fixed

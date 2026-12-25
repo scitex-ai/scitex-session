@@ -7,6 +7,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-25
+
 ### Added
 
 - **The start time handed to scitex-clew also as a moment.** `started_at_utc` in the run metadata is the

@@ -372,9 +372,8 @@ class TestRunDirOutputsAreReportedAtTheirFinalPath:
 
 
 def exit_code_of(outcome: str) -> int:
-    # ``raise`` propagates out of main(); ``two`` is a return value, which the
-    # decorator maps to the session status but not to the process exit code.
-    return 1 if outcome == "raise" else 0
+    # ``raise`` propagates out of main(); ``two`` returns 2, the code of the process.
+    return {"raise": 1, "two": 2}.get(outcome, 0)
 
 
 # EOF

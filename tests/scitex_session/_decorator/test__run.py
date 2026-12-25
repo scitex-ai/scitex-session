@@ -20,6 +20,8 @@ import sys
 import textwrap
 from pathlib import Path
 
+import pytest
+
 #: Libraries a do-nothing session has no reason to import; each was imported
 #: by session start-up before.
 _HEAVY = frozenset(
@@ -160,3 +162,44 @@ def test_value_from_the_command_line_wins_over_the_session_object(tmp_path):
     got = _received(tmp_path, "--logger", given)
     # Assert
     assert got["logger"] == given
+
+
+def _exit_code(root: Path, body: str, ending: str = "main()") -> tuple:
+    """``(exit code, folder of the run, output)`` of a script in a fresh interpreter."""
+    script = root / "job.py"
+    script.write_text(
+        "import scitex_session\n\n"
+        "@scitex_session.session\ndef main():\n    " + body + "\n\n"
+        'if __name__ == "__main__":\n    ' + ending + "\n"
+    )
+    proc = subprocess.run(
+        [sys.executable, str(script)], cwd=root, capture_output=True, text=True, timeout=120
+    )
+    ended = [p.parent.name for p in (root / "job_out").glob("FINISHED*/*")]
+    return proc.returncode, ended, proc.stdout
+
+
+@pytest.mark.parametrize(
+    ("body", "code", "folder"),
+    [
+        ("return 1", 1, "FINISHED_ERROR"),
+        ("return 0", 0, "FINISHED_SUCCESS"),
+        ("return True", 0, "FINISHED_SUCCESS"),
+        ("return {'n': 3}", 0, "FINISHED_SUCCESS"),
+    ],
+)
+def test_the_process_ends_as_the_run_is_recorded(tmp_path, body, code, folder):
+    # Arrange
+    # Act
+    returned, ended, _output = _exit_code(tmp_path, body)
+    # Assert
+    assert (returned, ended) == (code, [folder])
+
+
+def test_a_call_from_another_function_gets_the_returned_value(tmp_path):
+    # Arrange
+    ending = "(lambda: print('got', main()))()"
+    # Act
+    returned, _ended, output = _exit_code(tmp_path, "return 1", ending)
+    # Assert
+    assert (returned, "got 1" in output) == (0, True)

@@ -42,6 +42,11 @@ def _log_cleanup_error(error: Exception) -> None:
         )
 
 
+def status_of_result(result) -> int:
+    """The exit code a returned value stands for: an integer is one, anything else (also ``True``) is 0."""
+    return result if isinstance(result, int) and not isinstance(result, bool) else 0
+
+
 def _run_with_session(
     func: Callable,
     verbose: bool,
@@ -181,10 +186,7 @@ def _run_with_session(
         result = func(**filtered_kwargs)
 
         # Map int returns to exit status.
-        if isinstance(result, int):
-            exit_status = result
-        else:
-            exit_status = 0
+        exit_status = status_of_result(result)
         returned = True
 
     except BaseException as e:

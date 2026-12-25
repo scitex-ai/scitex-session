@@ -41,8 +41,13 @@ OUTCOMES = [
     ("sys.exit()", 0, "FINISHED_SUCCESS", "success 0"),
     ("raise KeyboardInterrupt", 130, "FINISHED_ERROR", "failed 130"),
     ("raise ValueError('x')", 1, "FINISHED_ERROR", "failed 1"),
-    ("return 2", 0, "FINISHED_ERROR", "failed 2"),
     ("return None", 0, "FINISHED_SUCCESS", "success 0"),
+]
+
+CASES = [(*case, how) for how in (False, True) for case in OUTCOMES] + [
+    ("return 2", 2, "FINISHED_ERROR", "failed 2", False),
+    # run() hands the value to its caller, who decides what the process says.
+    ("return 2", 0, "FINISHED_ERROR", "failed 2", True),
 ]
 
 
@@ -58,8 +63,7 @@ def _run(tmp_path, body, imperative=False):
     return code, states, (tmp_path / "hook.txt").read_text()
 
 
-@pytest.mark.parametrize("imperative", [False, True], ids=["decorator", "run"])
-@pytest.mark.parametrize("body, code, state, hook", OUTCOMES)
+@pytest.mark.parametrize("body, code, state, hook, imperative", CASES)
 def test_the_record_has_the_outcome_of_the_run(
     tmp_path, body, code, state, hook, imperative
 ):

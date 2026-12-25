@@ -7,6 +7,16 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **An option for a list takes several values: `--channels Fz Cz`.** A parameter annotated as
+  `list`, `tuple`, `set` or `frozenset`, also as `list[int]`, took its one value apart:
+  `--subjects 34` gave `["3", "4"]`, and two values were refused. Each value is whole now, and of
+  the type in the brackets; without brackets it is text. `tuple[int, str]` takes exactly two values.
+  Commas do not separate values. Every released version up to 0.11.0 is affected. **Look at old runs**
+  that were started with an option for such a parameter: single characters in a list under `ARGS`
+  in `CONFIGS/CONFIG.yaml` show the fault.
+
 ## [0.11.0] - 2026-12-25
 
 ### Fixed

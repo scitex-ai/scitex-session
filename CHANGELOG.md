@@ -7,6 +7,14 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-25
+
+### Added
+
+- **The start time handed to scitex-clew also as a moment.** `started_at_utc` in the run metadata is the
+  start in UTC with the offset written out. `started_at` beside it stays as it was, local time without its zone,
+  because released versions of scitex-clew read it. Nobody has to do anything.
+
 ## [0.11.1] - 2026-12-25
 
 ### Fixed

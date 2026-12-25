@@ -16,6 +16,7 @@ import subprocess
 import sys
 import textwrap
 from pathlib import Path
+from typing import Any, List, Literal, Optional, Union
 
 import pytest
 
@@ -38,6 +39,20 @@ def _rival(plot: bool = True, no_plot: bool = False):
 
 def _items(channels=(1, 2)):
     """A default that is no single value."""
+
+
+def _taking(annotation):
+    """A function with one parameter ``x`` of that annotation."""
+
+    def func(x):
+        """One option."""
+
+    func.__annotations__ = {"x": annotation}
+    return func
+
+
+#: ``X | None`` is another object than ``Optional[X]``; Python 3.9 has no ``|``.
+_BAR = sys.version_info >= (3, 10)
 
 
 def _parse(func, *argv):
@@ -143,6 +158,130 @@ def test_option_that_changed_its_meaning_says_so(func, argv, lines, capsys):
     parser.parse_args(argv)
     # Assert
     assert capsys.readouterr().err.splitlines() == lines
+
+
+@pytest.mark.parametrize(
+    "annotation, typed, value",
+    [
+        (list, ["34"], ["34"]),
+        (list, ["Fz", "Cz"], ["Fz", "Cz"]),
+        (tuple, ["34", "5"], ("34", "5")),
+        (set, ["34", "5"], {"34", "5"}),
+        (frozenset, ["34"], frozenset({"34"})),
+        (list[int], ["34", "5"], [34, 5]),
+        (list[int], ["-1", "2"], [-1, 2]),
+        (List[float], ["0.5", "4"], [0.5, 4.0]),
+        (list[Path], ["a/b"], [Path("a/b")]),
+        (list[bool], ["False", "true"], [False, True]),
+        (list[Any], ["34"], ["34"]),
+        (list[Literal["a", 1]], ["1", "a"], [1, "a"]),
+        (set[int], ["3", "3"], {3}),
+        (tuple[int, ...], ["3", "4", "5"], (3, 4, 5)),
+        (tuple[int, str], ["3", "4"], (3, "4")),
+    ],
+)
+def test_option_for_several_values_keeps_each_value_whole(annotation, typed, value):
+    # Arrange
+    func = _taking(annotation)
+    # Act
+    got = _parse(func, "--x", *typed)["x"]
+    # Assert
+    assert got == value
+
+
+@pytest.mark.parametrize(
+    "annotation, typed, sentence",
+    [
+        (list[int], ["3", "a"], "invalid int value: 'a'"),
+        (list[bool], ["no"], "write true or false, not 'no'"),
+        (list[Literal["a", "b"]], ["c"], "write one of a, b, not 'c'"),
+        (tuple[int, int], ["3"], "expected 2 arguments"),
+        (list[list[int]], ["34"], "a value of list[int] cannot be typed as an option"),
+        (list[list], ["34"], "a value of list cannot be typed as an option"),
+    ],
+)
+def test_one_of_several_values_that_does_not_fit_is_refused(
+    annotation, typed, sentence, capsys
+):
+    # Arrange
+    parser = _create_parser(_taking(annotation))
+    # Act
+    with contextlib.suppress(SystemExit):
+        parser.parse_args(["--x", *typed])
+    # Assert
+    assert sentence in capsys.readouterr().err
+
+
+def test_option_after_several_values_is_read_as_an_option():
+    # Arrange
+    def func(channels: list, count: int = 3):
+        """A list and a number."""
+
+    # Act
+    got = _parse(func, "--channels", "Fz", "Cz", "--count", "7")
+    # Assert
+    assert got == {"channels": ["Fz", "Cz"], "count": 7}
+
+
+def test_value_with_a_minus_after_a_list_option_is_a_number():
+    # Arrange
+    def func(offsets: list[int], count: int = 3):
+        """Numbers below zero look like options."""
+
+    # Act
+    got = _parse(func, "--offsets", "-1", "2")
+    # Assert
+    assert got == {"offsets": [-1, 2], "count": 3}
+
+
+@pytest.mark.parametrize(
+    "annotation, typed, value",
+    [
+        (Optional[int], ["34"], 34),
+        (Optional[str], ["34"], "34"),
+        (Optional[Path], ["a/b"], Path("a/b")),
+        (Optional[bool], [], True),
+        (Optional[bool], ["false"], False),
+        (Optional[list], ["Fz", "Cz"], ["Fz", "Cz"]),
+        (Optional[list[int]], ["34", "5"], [34, 5]),
+        (Optional[Literal["a", "b"]], ["b"], "b"),
+        (Union[None, float], ["0.5"], 0.5),
+        *([(int | None, ["34"], 34), (list | None, ["34"], ["34"])] if _BAR else []),
+    ],
+)
+def test_optional_parameter_reads_its_value_as_the_type_beside_none(
+    annotation, typed, value
+):
+    # Arrange
+    func = _taking(annotation)
+    # Act
+    got = _parse(func, "--x", *typed)["x"]
+    # Assert
+    assert got == value
+
+
+@pytest.mark.parametrize(
+    "annotation",
+    [Optional[int], Optional[bool], Optional[list], *([int | None] if _BAR else [])],
+)
+def test_optional_parameter_stays_none_without_its_option(annotation):
+    # Arrange
+    func = _taking(annotation)
+    func.__defaults__ = (None,)
+    # Act
+    got = _parse(func)["x"]
+    # Assert
+    assert got is None
+
+
+def test_optional_switch_that_never_switched_off_says_nothing(capsys):
+    # Arrange
+    func = _taking(Optional[bool])
+    func.__defaults__ = (True,)
+    # Act
+    _parse(func, "--x")
+    # Assert
+    assert capsys.readouterr().err == ""
 
 
 def test_negated_name_that_is_a_parameter_belongs_to_that_parameter():

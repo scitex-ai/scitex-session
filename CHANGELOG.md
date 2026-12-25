@@ -7,6 +7,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-25
+
 ### Fixed
 
 - **A script whose session returns an error code ends with that code.** `return 1` was recorded as

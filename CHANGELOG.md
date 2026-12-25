@@ -7,6 +7,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-25
+
 ### Fixed
 
 - **An option for a list takes several values: `--channels Fz Cz`.** A parameter annotated as

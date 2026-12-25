@@ -7,6 +7,13 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **The start time handed to scitex-clew names its time zone.** `started_at` in the run metadata was
+  local time without a zone, so two runs on machines in different zones, or before and after a change
+  of the zone, could not be put in order. It is UTC with the offset now. Nobody has to do anything:
+  old records stay as they are, and scitex-clew keeps its own start time beside this one.
+
 ## [0.11.1] - 2026-12-25
 
 ### Fixed

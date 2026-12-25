@@ -71,7 +71,7 @@ Field names (stable; observers may read them):
                    package version
 ``sdir_run``       this run's own directory (``.../RUNNING/<ID>/``)
 ``sdir_out``       the script's output base (where ``stx.io.save`` writes)
-``started_at``     ISO-8601 start time
+``started_at``     ISO-8601 start time, UTC with its offset (``+00:00``)
 ``notebook_path``  the notebook a Jupyter-kernel session ran in (the session's
                    script for a cell, the driver of a ``%run`` script)
 ``io_provenance``  (close only) scitex-io's lost-provenance tally for this run
@@ -100,7 +100,7 @@ import shutil
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Mapping, Optional
 
@@ -176,7 +176,7 @@ def collect_run_metadata(
         "python": {"version": sys.version.split()[0], "executable": sys.executable},
         "sdir_run": str(sdir_run) if sdir_run else None,
         "sdir_out": str(sdir_out) if sdir_out else None,
-        "started_at": datetime.now().isoformat(),
+        "started_at": datetime.now(timezone.utc).isoformat(),
         "entry": dict(entry) if entry is not None else detect_entry(),
     }
     if script is not None and script.suffix == ".ipynb":

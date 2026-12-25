@@ -17,6 +17,7 @@ import os
 import shutil
 import subprocess
 import sys
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -69,6 +70,15 @@ def git_project(tmp_path):
 
 class TestRerunInputs:
     """CLI args, argv, seed and cwd — what a re-run must replay."""
+
+    def test_the_start_time_names_its_zone(self, tmp_path):
+        # Arrange
+        script = tmp_path / "s.py"
+        script.write_text("")
+        # Act
+        started = collect_run_metadata(str(script), None)["started_at"]
+        # Assert
+        assert datetime.fromisoformat(started).utcoffset() == timedelta(0)
 
     def test_seed_is_recorded(self, tmp_path):
         # Arrange

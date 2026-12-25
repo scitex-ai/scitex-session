@@ -7,6 +7,22 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-25
+
+### Fixed
+
+- **An option for a list takes several values: `--channels Fz Cz`.** A parameter annotated as
+  `list`, `tuple`, `set` or `frozenset`, also as `list[int]`, took its one value apart:
+  `--subjects 34` gave `["3", "4"]`, and two values were refused. Each value is whole now, and of
+  the type in the brackets; without brackets it is text. `tuple[int, str]` takes exactly two values.
+  Commas do not separate values. Every released version up to 0.11.0 is affected. **Look at old runs**
+  that were started with an option for such a parameter: single characters in a list under `ARGS`
+  in `CONFIGS/CONFIG.yaml` show the fault.
+- **`Optional[int]` and `int | None` take a value.** `Optional[X]` refused every value, and a script
+  with `X | None` stopped at every start, even without the option. Both are read as `X` now; without
+  the option the default stays, such as `None`. Every released version up to 0.11.0 is affected. No
+  old result is concerned, because no such run got a value from its option.
+
 ## [0.11.0] - 2026-12-25
 
 ### Fixed

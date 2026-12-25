@@ -24,6 +24,12 @@ versions follow [Semantic Versioning](https://semver.org/).
     `True`, or for a parameter without annotation. Runs without options are right. The
     value a run really used is in its `CONFIGS/CONFIG.yaml`, under `ARGS`; quoted `'False'` there
     means that the function took it as true.
+- **A finished run stays beside its script when a folder above is called `RUNNING` or ends in
+  `RUNNING`.** The run of `LONG_RUNNING/b.py` was moved to a new folder
+  `LONG_FINISHED_SUCCESS/b_out/`, outside the project; below a folder called `RUNNING`,
+  `CONFIG.SDIR_OUT` pointed above the project as well. Every released version up to 0.10.0 is
+  affected. **Who has such a folder finds the old runs** in a folder beside it whose name has
+  `FINISHED_SUCCESS`, `FINISHED_ERROR` or `FINISHED` in place of `RUNNING`. The files are complete.
 
 ## [0.10.0] - 2026-12-25
 

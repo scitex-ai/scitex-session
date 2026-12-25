@@ -16,7 +16,7 @@ from pathlib import Path
 from scitex_logging import getLogger
 
 from .._manager import get_global_session_manager
-from ._config import save_configs
+from ._config import running_index, save_configs
 from ._config_access import finish_config_access
 from ._io_scope import close_io_scope, io_scope_failures
 from ._notice import send_notice
@@ -57,15 +57,19 @@ def finished_run_dir(sdir_run, exit_status=None) -> str:
     other status -> ``FINISHED_ERROR``.
     """
     if exit_status == 0:
-        status_dir = "FINISHED_SUCCESS/"
+        status_dir = "FINISHED_SUCCESS"
     elif exit_status is None:
-        status_dir = "FINISHED/"
+        status_dir = "FINISHED"
     else:
-        status_dir = "FINISHED_ERROR/"
+        status_dir = "FINISHED_ERROR"
     run = str(sdir_run)
     if not run.endswith("/"):
         run += "/"
-    return run.replace("RUNNING/", status_dir)
+    parts = run.split("/")
+    index = running_index(parts)
+    if index is not None:
+        parts[index] = status_dir
+    return "/".join(parts)
 
 
 def running2finished(

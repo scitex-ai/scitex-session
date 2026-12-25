@@ -14,6 +14,15 @@ from scitex_logging import getLogger
 logger = getLogger(__name__)
 
 
+def running_index(parts) -> Optional[int]:
+    """Position of the run's own ``RUNNING`` in the parts of its directory.
+
+    It is the last one: a folder above may be called ``RUNNING`` as well.
+    """
+    found = [i for i, part in enumerate(parts) if part == "RUNNING"]
+    return found[-1] if found else None
+
+
 def derive_sdir_out(sdir) -> Optional[Path]:
     """Base output directory for a run directory ``<base>/RUNNING/<ID>/``.
 
@@ -23,8 +32,9 @@ def derive_sdir_out(sdir) -> Optional[Path]:
     if not sdir:
         return None
     parts = Path(sdir).parts
-    if "RUNNING" in parts:
-        return Path(*parts[: parts.index("RUNNING")])
+    index = running_index(parts)
+    if index is not None:
+        return Path(*parts[:index])
     return Path(sdir).parent
 
 

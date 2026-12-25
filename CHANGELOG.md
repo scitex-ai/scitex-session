@@ -24,6 +24,13 @@ versions follow [Semantic Versioning](https://semver.org/).
     `True`, or for a parameter without annotation. Runs without options are right. The
     value a run really used is in its `CONFIGS/CONFIG.yaml`, under `ARGS`; quoted `'False'` there
     means that the function took it as true.
+- **An option for a list takes several values: `--channels Fz Cz`.** A parameter annotated as
+  `list`, `tuple`, `set` or `frozenset`, also as `list[int]`, took its one value apart:
+  `--subjects 34` gave `["3", "4"]`, and two values were refused. Each value is whole now, and of
+  the type in the brackets; without brackets it is text. `tuple[int, str]` takes exactly two values.
+  Commas do not separate values. Every released version up to 0.10.0 is affected. **Look at old runs**
+  that were started with an option for such a parameter: single characters in a list under `ARGS`
+  in `CONFIGS/CONFIG.yaml` show the fault.
 - **A finished run stays beside its script when a folder above is called `RUNNING` or ends in
   `RUNNING`.** The run of `LONG_RUNNING/b.py` was moved to a new folder
   `LONG_FINISHED_SUCCESS/b_out/`, outside the project; below a folder called `RUNNING`,

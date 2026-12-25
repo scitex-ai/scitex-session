@@ -16,7 +16,7 @@ import os
 import sys
 from numbers import Number
 from pathlib import Path, PurePath
-from typing import Callable, get_type_hints
+from typing import Any, Callable, Literal, get_args, get_origin, get_type_hints
 
 from scitex_logging import getPlainConsole
 
@@ -66,6 +66,77 @@ class _SwitchAction(argparse.Action):
                     stream=sys.stderr,
                 )
         setattr(namespace, self.dest, values)
+
+
+#: The types that hold several values. Called with a text, each of them takes
+#: it apart: ``list("34")`` is ``["3", "4"]``.
+_CONTAINERS = (list, tuple, set, frozenset)
+
+
+def _reader_of_item(item) -> Callable[[str], Any]:
+    """What reads one value of a ``list[item]`` from its text."""
+    if item is Any:
+        return str
+    if item is bool:
+        return _true_or_false
+    if get_origin(item) is Literal:
+        choices = {str(choice): choice for choice in get_args(item)}
+
+        def one_of(text: str):
+            if text not in choices:
+                raise argparse.ArgumentTypeError(
+                    f"write one of {', '.join(choices)}, not {text!r}"
+                )
+            return choices[text]
+
+        return one_of
+    if get_origin(item) is None and item not in _CONTAINERS and callable(item):
+        return item
+
+    def refuse(text: str):
+        name = str(item) if get_origin(item) else getattr(item, "__name__", item)
+        raise argparse.ArgumentTypeError(
+            f"a value of {name} cannot be typed as an option"
+        )
+
+    return refuse
+
+
+class _SeveralAction(argparse.Action):
+    """``--name a b c`` for a parameter that is a list, tuple or set.
+
+    Each value is read whole, as the type in the brackets: ``list[int]``.
+    Without brackets it is text. ``tuple[int, str]`` takes exactly two values.
+    """
+
+    def __init__(self, option_strings, dest, annotation, **kwargs):
+        self._container = get_origin(annotation) or annotation
+        items = get_args(annotation) or (str,)
+        self._readers = [_reader_of_item(i) for i in items if i is not Ellipsis]
+        fixed = self._container is tuple and get_args(annotation)
+        self._one_each = bool(fixed) and Ellipsis not in items
+        super().__init__(
+            option_strings,
+            dest,
+            nargs=len(items) if self._one_each else "+",
+            **kwargs,
+        )
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        readers = self._readers if self._one_each else self._readers * len(values)
+        read = [self._read(reader, text) for reader, text in zip(readers, values)]
+        setattr(namespace, self.dest, self._container(read))
+
+    def _read(self, reader, text):
+        try:
+            return reader(text)
+        except argparse.ArgumentTypeError as error:
+            raise argparse.ArgumentError(self, str(error)) from None
+        except (TypeError, ValueError):
+            name = getattr(reader, "__name__", reader)
+            raise argparse.ArgumentError(
+                self, f"invalid {name} value: {text!r}"
+            ) from None
 
 
 def _type_of_default(default) -> type:
@@ -330,8 +401,6 @@ def _add_argument(
     negation : str, optional
         The option that switches a bool off (e.g. ``'--no-plot'``).
     """
-    from typing import Literal, get_args, get_origin
-
     param_type = type_hints.get(param_name, param.annotation)
     has_annotation = param_type is not inspect.Parameter.empty
 
@@ -360,6 +429,17 @@ def _add_argument(
             was_switched_off=has_annotation and bool(default),
             default=default,
             help=f"(default: {default})",
+        )
+        return
+
+    if (get_origin(param_type) or param_type) in _CONTAINERS:
+        parser.add_argument(
+            *arg_names,
+            action=_SeveralAction,
+            annotation=param_type,
+            default=default,
+            required=not has_default,
+            help=f"(default: {default})" if has_default else "(required)",
         )
         return
 

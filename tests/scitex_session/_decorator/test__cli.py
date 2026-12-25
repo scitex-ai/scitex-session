@@ -16,7 +16,7 @@ import subprocess
 import sys
 import textwrap
 from pathlib import Path
-from typing import Any, List, Literal
+from typing import Any, List, Literal, Optional, Union
 
 import pytest
 
@@ -49,6 +49,10 @@ def _taking(annotation):
 
     func.__annotations__ = {"x": annotation}
     return func
+
+
+#: ``X | None`` is another object than ``Optional[X]``; Python 3.9 has no ``|``.
+_BAR = sys.version_info >= (3, 10)
 
 
 def _parse(func, *argv):
@@ -228,6 +232,56 @@ def test_value_with_a_minus_after_a_list_option_is_a_number():
     got = _parse(func, "--offsets", "-1", "2")
     # Assert
     assert got == {"offsets": [-1, 2], "count": 3}
+
+
+@pytest.mark.parametrize(
+    "annotation, typed, value",
+    [
+        (Optional[int], ["34"], 34),
+        (Optional[str], ["34"], "34"),
+        (Optional[Path], ["a/b"], Path("a/b")),
+        (Optional[bool], [], True),
+        (Optional[bool], ["false"], False),
+        (Optional[list], ["Fz", "Cz"], ["Fz", "Cz"]),
+        (Optional[list[int]], ["34", "5"], [34, 5]),
+        (Optional[Literal["a", "b"]], ["b"], "b"),
+        (Union[None, float], ["0.5"], 0.5),
+        *([(int | None, ["34"], 34), (list | None, ["34"], ["34"])] if _BAR else []),
+    ],
+)
+def test_optional_parameter_reads_its_value_as_the_type_beside_none(
+    annotation, typed, value
+):
+    # Arrange
+    func = _taking(annotation)
+    # Act
+    got = _parse(func, "--x", *typed)["x"]
+    # Assert
+    assert got == value
+
+
+@pytest.mark.parametrize(
+    "annotation",
+    [Optional[int], Optional[bool], Optional[list], *([int | None] if _BAR else [])],
+)
+def test_optional_parameter_stays_none_without_its_option(annotation):
+    # Arrange
+    func = _taking(annotation)
+    func.__defaults__ = (None,)
+    # Act
+    got = _parse(func)["x"]
+    # Assert
+    assert got is None
+
+
+def test_optional_switch_that_never_switched_off_says_nothing(capsys):
+    # Arrange
+    func = _taking(Optional[bool])
+    func.__defaults__ = (True,)
+    # Act
+    _parse(func, "--x")
+    # Assert
+    assert capsys.readouterr().err == ""
 
 
 def test_negated_name_that_is_a_parameter_belongs_to_that_parameter():

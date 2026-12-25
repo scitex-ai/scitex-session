@@ -14,9 +14,18 @@ import argparse
 import inspect
 import os
 import sys
+import types
 from numbers import Number
 from pathlib import Path, PurePath
-from typing import Any, Callable, Literal, get_args, get_origin, get_type_hints
+from typing import (
+    Any,
+    Callable,
+    Literal,
+    Union,
+    get_args,
+    get_origin,
+    get_type_hints,
+)
 
 from scitex_logging import getPlainConsole
 
@@ -137,6 +146,21 @@ class _SeveralAction(argparse.Action):
             raise argparse.ArgumentError(
                 self, f"invalid {name} value: {text!r}"
             ) from None
+
+
+#: ``Optional[X]`` and, from Python 3.10 on, ``X | None``.
+_UNIONS = (Union, getattr(types, "UnionType", Union))
+
+
+def _without_none(annotation):
+    """``X`` for ``Optional[X]`` and ``X | None``; anything else as it is.
+
+    ``None`` cannot be typed: it is the default, for "option not given".
+    """
+    if get_origin(annotation) not in _UNIONS:
+        return annotation
+    others = [arg for arg in get_args(annotation) if arg is not type(None)]
+    return others[0] if len(others) == 1 else annotation
 
 
 def _type_of_default(default) -> type:
@@ -401,8 +425,9 @@ def _add_argument(
     negation : str, optional
         The option that switches a bool off (e.g. ``'--no-plot'``).
     """
-    param_type = type_hints.get(param_name, param.annotation)
-    has_annotation = param_type is not inspect.Parameter.empty
+    annotation = type_hints.get(param_name, param.annotation)
+    param_type = _without_none(annotation)
+    has_annotation = annotation is not inspect.Parameter.empty
 
     has_default = param.default is not inspect.Parameter.empty
     default = param.default if has_default else None
@@ -426,7 +451,7 @@ def _add_argument(
             *arg_names,
             action=_SwitchAction,
             negation=negation,
-            was_switched_off=has_annotation and bool(default),
+            was_switched_off=annotation is bool and bool(default),
             default=default,
             help=f"(default: {default})",
         )

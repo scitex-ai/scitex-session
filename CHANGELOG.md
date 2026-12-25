@@ -16,6 +16,10 @@ versions follow [Semantic Versioning](https://semver.org/).
   Commas do not separate values. Every released version up to 0.11.0 is affected. **Look at old runs**
   that were started with an option for such a parameter: single characters in a list under `ARGS`
   in `CONFIGS/CONFIG.yaml` show the fault.
+- **`Optional[int]` and `int | None` take a value.** `Optional[X]` refused every value, and a script
+  with `X | None` stopped at every start, even without the option. Both are read as `X` now; without
+  the option the default stays, such as `None`. Every released version up to 0.11.0 is affected. No
+  old result is concerned, because no such run got a value from its option.
 
 ## [0.11.0] - 2026-12-25
 

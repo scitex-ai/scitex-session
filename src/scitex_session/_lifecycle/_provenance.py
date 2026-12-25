@@ -71,7 +71,8 @@ Field names (stable; observers may read them):
                    package version
 ``sdir_run``       this run's own directory (``.../RUNNING/<ID>/``)
 ``sdir_out``       the script's output base (where ``stx.io.save`` writes)
-``started_at``     ISO-8601 start time, UTC with its offset (``+00:00``)
+``started_at``     ISO-8601 start time, local time without its zone
+``started_at_utc`` the same moment in UTC, its offset written out (``+00:00``)
 ``notebook_path``  the notebook a Jupyter-kernel session ran in (the session's
                    script for a cell, the driver of a ``%run`` script)
 ``io_provenance``  (close only) scitex-io's lost-provenance tally for this run
@@ -167,6 +168,7 @@ def collect_run_metadata(
     modules = sys.modules if modules is None else modules
     script = Path(script_path).resolve() if script_path else None
     errors: Dict[str, str] = {}
+    now = datetime.now(timezone.utc)
 
     meta: Dict[str, Any] = {
         "argv": list(sys.argv),
@@ -176,7 +178,9 @@ def collect_run_metadata(
         "python": {"version": sys.version.split()[0], "executable": sys.executable},
         "sdir_run": str(sdir_run) if sdir_run else None,
         "sdir_out": str(sdir_out) if sdir_out else None,
-        "started_at": datetime.now(timezone.utc).isoformat(),
+        # local time without its zone, as observers up to now read and compare it
+        "started_at": now.astimezone().replace(tzinfo=None).isoformat(),
+        "started_at_utc": now.isoformat(),
         "entry": dict(entry) if entry is not None else detect_entry(),
     }
     if script is not None and script.suffix == ".ipynb":

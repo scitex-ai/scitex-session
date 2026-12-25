@@ -71,14 +71,34 @@ def git_project(tmp_path):
 class TestRerunInputs:
     """CLI args, argv, seed and cwd — what a re-run must replay."""
 
-    def test_the_start_time_names_its_zone(self, tmp_path):
+    def test_the_start_is_also_given_as_a_moment(self, tmp_path):
         # Arrange
+        script = tmp_path / "s.py"
+        script.write_text("")
+        # Act
+        started = collect_run_metadata(str(script), None)["started_at_utc"]
+        # Assert
+        assert datetime.fromisoformat(started).utcoffset() == timedelta(0)
+
+    def test_the_local_start_time_stays_without_a_zone(self, tmp_path):
+        # Arrange: scitex-clew <= 0.75.1 reads this field
         script = tmp_path / "s.py"
         script.write_text("")
         # Act
         started = collect_run_metadata(str(script), None)["started_at"]
         # Assert
-        assert datetime.fromisoformat(started).utcoffset() == timedelta(0)
+        assert datetime.fromisoformat(started).tzinfo is None
+
+    def test_both_start_times_are_the_same_moment(self, tmp_path):
+        # Arrange
+        script = tmp_path / "s.py"
+        script.write_text("")
+        # Act
+        meta = collect_run_metadata(str(script), None)
+        # Assert
+        assert datetime.fromisoformat(meta["started_at"]).astimezone() == (
+            datetime.fromisoformat(meta["started_at_utc"])
+        )
 
     def test_seed_is_recorded(self, tmp_path):
         # Arrange

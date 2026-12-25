@@ -13,10 +13,68 @@ from __future__ import annotations
 import argparse
 import inspect
 import os
-from pathlib import Path
+import sys
+from numbers import Number
+from pathlib import Path, PurePath
 from typing import Callable, get_type_hints
 
+from scitex_logging import getPlainConsole
+
 from .. import INJECTED
+
+
+def _true_or_false(text: str) -> bool:
+    """The value of a switch that was written out: ``--zscore False``."""
+    try:
+        return {"true": True, "false": False}[text.lower()]
+    except KeyError:
+        raise argparse.ArgumentTypeError(f"write true or false, not {text!r}") from None
+
+
+class _SwitchAction(argparse.Action):
+    """``--name`` is True and ``--no-name`` is False, whatever the default.
+
+    ``--name true`` and ``--name false`` are understood too.
+    ``was_switched_off`` marks the switch that ``--name`` turned OFF before
+    0.11.0 (an annotated parameter whose default is True): typing it says so.
+    """
+
+    def __init__(self, option_strings, dest, negation, was_switched_off, **kwargs):
+        self._negation = negation
+        self._was_switched_off = was_switched_off
+        if negation:
+            option_strings = [*option_strings, negation]
+        super().__init__(
+            option_strings,
+            dest,
+            nargs="?",
+            type=_true_or_false,
+            metavar="true|false",
+            **kwargs,
+        )
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        if option_string is not None and option_string == self._negation:
+            if values is not None:
+                parser.error(f"{option_string} takes no value")
+            values = False
+        elif values is None:
+            values = True
+            if self._was_switched_off:
+                getPlainConsole(__name__).emit(
+                    f"{self.dest} = True (before 0.11.0 this option switched it off)",
+                    stream=sys.stderr,
+                )
+        setattr(namespace, self.dest, values)
+
+
+def _type_of_default(default) -> type:
+    """The type a parameter without annotation has: that of its default.
+
+    A default that is no single value (``None``, a list, a dict, ...) does not
+    say how to read a text, so the text is passed on as it was typed.
+    """
+    return type(default) if isinstance(default, (Number, PurePath)) else str
 
 
 def _create_parser(func: Callable) -> argparse.ArgumentParser:
@@ -25,8 +83,9 @@ def _create_parser(func: Callable) -> argparse.ArgumentParser:
     Parameters
     ----------
     func : callable
-        Function to create the parser for. Its annotated parameters
-        become CLI arguments; parameters with default value
+        Function to create the parser for. Its parameters become CLI
+        arguments of the annotated type, or of the type of the default
+        when there is no annotation; parameters with default value
         ``INJECTED`` are skipped (they're injected by the decorator).
 
     Returns
@@ -63,7 +122,12 @@ def _create_parser(func: Callable) -> argparse.ArgumentParser:
         if short_form:
             used_short_forms.add(short_form)
 
-        _add_argument(parser, param_name, param, type_hints, short_form)
+        # `plot` and `no_plot` side by side: `--no-plot` is the second one.
+        negation = None
+        if f"no_{param_name}" not in sig.parameters:
+            negation = f"--no-{param_name.replace('_', '-')}"
+
+        _add_argument(parser, param_name, param, type_hints, short_form, negation)
 
     return parser
 
@@ -247,6 +311,7 @@ def _add_argument(
     param: inspect.Parameter,
     type_hints: dict,
     short_form: str = None,
+    negation: str = None,
 ) -> None:
     """Add a single argument to ``parser`` derived from ``param``.
 
@@ -262,15 +327,18 @@ def _add_argument(
         Type-hints dictionary (from ``typing.get_type_hints``).
     short_form : str, optional
         Optional short form (e.g. ``'a'`` for ``-a``).
+    negation : str, optional
+        The option that switches a bool off (e.g. ``'--no-plot'``).
     """
     from typing import Literal, get_args, get_origin
 
     param_type = type_hints.get(param_name, param.annotation)
-    if param_type == inspect.Parameter.empty:
-        param_type = str
+    has_annotation = param_type is not inspect.Parameter.empty
 
-    has_default = param.default != inspect.Parameter.empty
+    has_default = param.default is not inspect.Parameter.empty
     default = param.default if has_default else None
+    if not has_annotation:
+        param_type = _type_of_default(default)
 
     arg_name = f"--{param_name.replace('_', '-')}"
     arg_names = [arg_name]
@@ -287,7 +355,9 @@ def _add_argument(
     if param_type is bool:
         parser.add_argument(
             *arg_names,
-            action="store_true" if not default else "store_false",
+            action=_SwitchAction,
+            negation=negation,
+            was_switched_off=has_annotation and bool(default),
             default=default,
             help=f"(default: {default})",
         )

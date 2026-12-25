@@ -11,10 +11,25 @@ CLI parsing + session lifecycle management. Execution itself lives in
 
 from __future__ import annotations
 
+import builtins
 import functools
+import sys as _sys
 from typing import Callable
 
-from ._run import _run_with_session
+from ._run import _run_with_session, status_of_result
+
+
+def _called_by_the_script_itself(frame) -> bool:
+    """Whether the session is called from the top level of the started script.
+
+    Only then is its result the result of the process. A function that calls it,
+    a module that is imported and a notebook go on with the returned value.
+    """
+    return (
+        frame.f_code.co_name == "<module>"
+        and frame.f_globals.get("__name__") == "__main__"
+        and not hasattr(builtins, "__IPYTHON__")
+    )
 
 
 def session(
@@ -123,6 +138,8 @@ def session(
     - Do NOT call multiple ``@session`` decorated functions from one
       script.
     - Do NOT nest session-decorated function calls without arguments.
+    - A returned integer is the exit code: ``return 1`` is recorded as a
+      failure, and a script that ends in ``main()`` then exits with 1.
 
     **Injected global variables**
     When called without arguments (CLI mode), the decorator injects
@@ -143,7 +160,8 @@ def session(
                 return func(*args, **kwargs)
 
             # Otherwise, parse CLI and run with session management.
-            return _run_with_session(
+            as_script = _called_by_the_script_itself(_sys._getframe(1))
+            result = _run_with_session(
                 func,
                 verbose=verbose,
                 agg=agg,
@@ -152,6 +170,11 @@ def session(
                 archive_format=archive_format,
                 **session_kwargs,
             )
+            status = status_of_result(result)
+            if status and as_script:
+                # Recorded as a failure: `make`, CI and the shell hear the same.
+                raise SystemExit(status)
+            return result
 
         wrapper._func = func
         wrapper._is_session_wrapped = True

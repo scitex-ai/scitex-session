@@ -7,6 +7,21 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-25
+
+### Fixed
+
+- **A script whose session returns an error code ends with that code.** `return 1` was recorded as
+  `FINISHED_ERROR`, but the process ended with 0, so `make`, CI and `&&` went on as after a success.
+  When the script's last call is `main()`, it now exits with 1. A call from another function, an
+  import and a notebook get the returned value as before.
+- `return True` is no error code any more; it was recorded as a failure with status 1.
+
+### Changed
+
+- The tests of a release run on GitHub's machines, by the same workflow as the tests of a pull
+  request. The package is still built on our own machines, and only after every test passed.
+
 ## [0.9.4] - 2026-12-25
 
 ### Fixed

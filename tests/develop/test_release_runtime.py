@@ -83,19 +83,19 @@ def test_missing_or_relative_job_scratch_is_refused(runtime, scratch):
     assert (result.returncode != 0, 'RUNNER_TEMP' in result.stdout + result.stderr, capture.exists()) == (True, True, False)
 
 
-def test_release_uses_shared_native_tests_and_source_bound_publication():
+def test_release_uses_shared_hosted_tests_and_source_bound_publication():
     # Arrange
     path = ROOT / '.github/workflows/pypi-publish-and-github-release-on-tag.yml'
     workflow = yaml.load(path.read_text(), Loader=yaml.BaseLoader)
     jobs = workflow['jobs']
     # Act
-    native = jobs['pytest-matrix']
+    tests = jobs['pytest-matrix']
     checkout = next(x for x in jobs['publish']['steps'] if x.get('uses', '').startswith('actions/checkout@'))
     build_commands = '\n'.join(x.get('run', '') for x in jobs['build']['steps'])
     observed = {
-        'native': native['uses'],
-        'native_overrides': native.get('with'),
-        'native_secrets': set(native['secrets']),
+        'tests': tests['uses'],
+        'tests_overrides': tests.get('with'),
+        'tests_secrets': set(tests['secrets']),
         'build_needs': jobs['build']['needs'],
         'publish_needs': jobs['publish']['needs'],
         'release_needs': jobs['release']['needs'],
@@ -107,8 +107,8 @@ def test_release_uses_shared_native_tests_and_source_bound_publication():
     }
     # Assert
     assert observed == {
-        'native': 'scitex-ai/.github/.github/workflows/pytest-matrix.yml@103726f97249dcb1bf9c37ad235dec991a0399f9',
-        'native_overrides': None, 'native_secrets': {'CODECOV_TOKEN'},
+        'tests': 'scitex-ai/.github/.github/workflows/pytest-matrix.yml@103726f97249dcb1bf9c37ad235dec991a0399f9',
+        'tests_overrides': {'runs_on': '["ubuntu-latest"]'}, 'tests_secrets': {'CODECOV_TOKEN'},
         'build_needs': ['pytest-matrix', 'runner-admission'],
         'publish_needs': ['build', 'runner-admission'],
         'release_needs': ['build', 'publish', 'runner-admission'],

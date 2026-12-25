@@ -7,6 +7,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-25
+
 ### Fixed
 
 - **An option on the command line gives the function the value that was typed.** Every released
@@ -24,6 +26,8 @@ versions follow [Semantic Versioning](https://semver.org/).
     `True`, or for a parameter without annotation. Runs without options are right. The
     value a run really used is in its `CONFIGS/CONFIG.yaml`, under `ARGS`; quoted `'False'` there
     means that the function took it as true.
+    A command recorded before 0.11.0 and run again with `--name` of such a bool now gives
+    `True`; it needs `--no-name`.
 - **A finished run stays beside its script when a folder above is called `RUNNING` or ends in
   `RUNNING`.** The run of `LONG_RUNNING/b.py` was moved to a new folder
   `LONG_FINISHED_SUCCESS/b_out/`, outside the project; below a folder called `RUNNING`,

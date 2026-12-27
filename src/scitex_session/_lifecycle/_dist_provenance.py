@@ -42,6 +42,15 @@ distribution, what is needed to tell those cases apart (field
     mtime is newer than ``RECORD`` (which the installer writes last). A
     deleted file is listed too. At most :data:`MAX_MODIFIED_LISTED` paths;
     ``modified_files_truncated`` gives the full count beyond that.
+``overwritten_by``
+    Two distributions can ship the same path (``tensorflow`` and
+    ``tensorflow-cpu``, ``opencv-python`` and ``opencv-python-headless``); the
+    one installed later overwrites the file. That is no edit: the content is a
+    released file of the other distribution. When it matches the ``RECORD`` of
+    another index install in the same folder, the file is left out of
+    ``modified_files`` and counted here:
+    ``{name: {"version", "fingerprint", "files": <count>}}``. Present only in
+    that case. Which of the two won depends on the order of installation.
 
 A distribution is *reproducible from its record* when ``source`` is
 ``"index"`` and ``modified_files`` is empty; :func:`non_reproducible_reason`
@@ -192,6 +201,43 @@ def _modified_files(dist: Any, record: str) -> List[str]:
     return sorted(modified)
 
 
+def _overwritten_by(dist: Any, base: str, paths: List[str]) -> Dict[str, Dict[str, Any]]:
+    """``{name: record}`` of the other index installs that own the content now
+    found at ``paths`` (see module doc). Reads the other ``RECORD`` files, so
+    it is called only when a file differs from its own."""
+    from importlib.metadata import distributions
+
+    wanted = set(paths)
+    owners: Dict[str, Dict[str, Any]] = {}
+    for other in distributions(path=[base]):
+        record = other.read_text("RECORD")
+        name = other.metadata["Name"]
+        if not record or not name or name == dist.metadata["Name"]:
+            continue
+        if other.read_text("direct_url.json"):
+            continue  # not from an index: its content is not a release either
+        owned = []
+        for path, recorded, _size in _record_rows(record):
+            if path not in wanted or not recorded:
+                continue
+            algorithm, _, expected = recorded.partition("=")
+            try:
+                if _file_digest(Path(base) / path, algorithm) == expected:
+                    owned.append(path)
+            except (OSError, ValueError):
+                continue
+        if owned:
+            wanted.difference_update(owned)
+            owners[name] = {
+                "version": other.version,
+                "fingerprint": record_fingerprint(record),
+                "files": sorted(owned),
+            }
+        if not wanted:
+            break
+    return owners
+
+
 def _read_json(dist: Any, name: str) -> Optional[Dict[str, Any]]:
     raw = dist.read_text(name)
     if not raw:
@@ -219,6 +265,15 @@ def distribution_provenance(dist: Any) -> Dict[str, Any]:
     info["fingerprint"] = record_fingerprint(record)
     info["fingerprint_scheme"] = FINGERPRINT_SCHEME
     modified = _modified_files(dist, record)
+    if modified:
+        owners = _overwritten_by(dist, str(dist.locate_file("")), modified)
+        taken = {path for owner in owners.values() for path in owner["files"]}
+        modified = [path for path in modified if path not in taken]
+        if owners:
+            info["overwritten_by"] = {
+                name: {**owner, "files": len(owner["files"])}
+                for name, owner in sorted(owners.items())
+            }
     info["modified_files"] = modified[:MAX_MODIFIED_LISTED]
     if len(modified) > MAX_MODIFIED_LISTED:
         info["modified_files_truncated"] = len(modified)

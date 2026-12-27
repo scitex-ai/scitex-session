@@ -521,6 +521,90 @@ class TestRunMetadata:
         assert close["package_provenance"][NAME]["source"] == "index"
 
 
+# Two distributions that ship the same path (tensorflow / tensorflow-cpu)
+
+SIBLING = NAME + "_gpu"
+
+
+def _sibling_wheel(base: Path) -> Path:
+    """The wheel of a second distribution that ships the probe's file with
+    other content."""
+    project = _make_project(base / "sibling", "VALUE = 'the other build'\n")
+    backend = project / "probe_backend.py"
+    backend.write_text(
+        BACKEND.replace(f'"{NAME}", "1.0.0"', f'"{SIBLING}", "2.0.0"').replace(
+            "pkg = os.path.join(HERE, NAME)", f'pkg = os.path.join(HERE, "{NAME}")'
+        ).replace('f"{NAME}/{f}"', f'f"{NAME}/{{f}}"')
+    )
+    return _build_wheel(project, base / "wh_sibling")
+
+
+@pytest.fixture(scope="session")
+def shared_sites(pip_env):
+    """The probe and its sibling, installed one after the other by the real pip."""
+    base = pip_env["base"]
+    wheel = _sibling_wheel(base)
+
+    def site(label: str, *how: str) -> Path:
+        root = base / label / "lib" / "site-packages"
+        _pip_install(pip_env, root, "--find-links", str(pip_env["release_wheels"]), NAME)
+        return _pip_install(pip_env, root, "--upgrade", "--no-deps", *how)
+
+    return {
+        "index": site("shared_index", "--find-links", str(wheel.parent), SIBLING),
+        "local": site("shared_local", str(wheel)),
+    }
+
+
+def _shared(shared_sites, tmp_path, source="index", body=None) -> dict:
+    """The probe's provenance beside the sibling, optionally after an edit."""
+    site = tmp_path / "copy" / "lib" / "site-packages"
+    shutil.copytree(shared_sites[source], site)
+    if body is not None:
+        (site / NAME / "__init__.py").write_text(body)
+    return distribution_provenance(_dist(site))
+
+
+def test_file_overwritten_by_another_release_is_no_edit(shared_sites, tmp_path):
+    # Arrange
+    expected = ([], {SIBLING: ("2.0.0", 1)})
+    # Act
+    info = _shared(shared_sites, tmp_path)
+    # Assert
+    owners = info.get("overwritten_by") or {}
+    assert (
+        info["modified_files"],
+        {name: (o["version"], o["files"]) for name, o in owners.items()},
+    ) == expected
+
+
+def test_environment_with_a_shared_file_is_reproducible(shared_sites, tmp_path):
+    # Arrange
+    info = _shared(shared_sites, tmp_path)
+    # Act
+    reason = non_reproducible_reason(info)
+    # Assert
+    assert reason is None
+
+
+def test_shared_file_edited_by_hand_stays_an_edit(shared_sites, tmp_path):
+    # Arrange
+    path = f"{NAME}/__init__.py"
+    # Act
+    info = _shared(shared_sites, tmp_path, body="VALUE = 'by hand'\n")
+    # Assert
+    assert (info["modified_files"], "overwritten_by" in info) == ([path], False)
+
+
+def test_overwritten_by_a_local_wheel_stays_an_edit(shared_sites, tmp_path):
+    # Arrange
+    path = f"{NAME}/__init__.py"
+    # Act
+    info = _shared(shared_sites, tmp_path, source="local")
+    # Assert
+    assert (info["modified_files"], "overwritten_by" in info) == ([path], False)
+
+
 def test_recording_stays_cheap_for_a_hundred_distributions():
     """Provenance of ~100 real installed distributions stays well under a second.
 

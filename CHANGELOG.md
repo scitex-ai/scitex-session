@@ -7,6 +7,13 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **A file that another released package overwrote is not reported as edited.** Two packages can ship the same
+  path (`tensorflow` and `tensorflow-cpu`); the later one overwrites it. Such a file is no longer listed in
+  `modified_files`; the record names the other package, its version and the number of files in `overwritten_by`.
+  A file changed by hand, a deleted file, and one overwritten by a local build are reported as before.
+
 ## [0.12.0] - 2026-12-25
 
 ### Added

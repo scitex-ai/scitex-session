@@ -32,31 +32,55 @@
 
 | # | Problem | Solution |
 |---|---------|----------|
-| 1 | **Boilerplate preambles** — every script repeats argparse, `yaml.safe_load`, logging setup, seeding and `os.makedirs`. | **One decorator** — `@session` builds the CLI from the signature and injects `CONFIG`, `logger`, `plt` and `rng`. |
+| 1 | **Boilerplate preambles** — every script repeats argparse, `yaml.safe_load`, logging setup, seeding and `os.makedirs`. | **One decorator** — `@session` builds the CLI from the signature and injects `CONFIG`, `logger`, `plt` and `rngg`. |
 | 2 | **Runs overwrite each other** — outputs land in one folder, and a crashed run looks like a finished one. | **One directory per run** — `script_out/RUNNING/<ID>/` is moved to `FINISHED_SUCCESS/` or `FINISHED_ERROR/` when the run ends, with its config snapshot and logs. |
 | 3 | **Parameters hide in code** — thresholds sit in function defaults and CLI flags, so a result cannot be traced to its settings. | **Config files** — parameters live in `./config/*.yaml`; the lint rule `STX-S008` flags numeric `main()` defaults. |
 
 ## Quick Start
 
-```yaml
-# config/ANALYSIS.yaml  ->  CONFIG.ANALYSIS.THRESHOLD
-THRESHOLD: 0.5
-```
+Save this as `squares.py` and run `python squares.py`.
 
 ```python
 import scitex_session as sess
 
 @sess.session
-def main(
-    data_path="data.csv",      # --data-path: an input, not a parameter
-    CONFIG=sess.INJECTED,
-    plt=sess.INJECTED,
-    logger=sess.INJECTED,
-    rng=sess.INJECTED,
-):
-    """Docstring becomes --help."""
-    logger.info(f"{data_path}: threshold={CONFIG.ANALYSIS.THRESHOLD}")
-    return 0
+def main():
+    print("Squares:", sum(n * n for n in range(1, 4)))
+
+if __name__ == "__main__":
+    main()
+```
+
+It prints:
+
+```text
+Squares: 14
+```
+
+### Settings, plot, log and saved run
+
+Create `config/ANALYSIS.yaml` in your working folder.
+
+```yaml
+N_READINGS: 3
+```
+
+Save this as `analysis_demo.py` in the same folder as `config/`.
+
+```python
+import scitex_session as sess
+
+
+@sess.session
+def main(CONFIG=sess.INJECTED, logger=sess.INJECTED,
+         plt=sess.INJECTED, rngg=sess.INJECTED):
+    rng = rngg("practice")
+    readings = rng.integers(1, 10, size=CONFIG.ANALYSIS.N_READINGS)
+    logger.info(f"Generated {len(readings)} example readings")
+    figure, axes = plt.subplots()
+    axes.plot(range(1, len(readings) + 1), readings, marker="o")
+    figure.savefig(CONFIG.SDIR_RUN / "readings.png")
+    print(f"Readings: {len(readings)}")
 
 
 if __name__ == "__main__":
@@ -64,7 +88,17 @@ if __name__ == "__main__":
 ```
 
 ```bash
-python my_script.py --data-path subject01.csv   # run where config/ lives
+python analysis_demo.py
+```
+
+It prints `Readings: 3`. Under `analysis_demo_out/FINISHED_SUCCESS/`, the new run folder contains these files:
+
+```text
+readings.png
+readings.yaml
+CONFIGS/CONFIG.yaml
+logs/stdout.log
+logs/stderr.log
 ```
 
 Analysis parameters live in `./config/*.yaml` (resolved against the working
@@ -87,7 +121,7 @@ Requires Python >= 3.9.
 ```mermaid
 flowchart LR
     fn["@session<br/>def main(...)"] --> cli["auto-CLI<br/>(argparse from signature)"]
-    cli --> inject["inject CONFIG / logger / plt / rng"]
+    cli --> inject["inject CONFIG / logger / plt / rngg"]
     cfg["./config/*.yaml"] --> inject
     inject --> body["main() body"]
     body --> save["stx.io.save"]
@@ -108,7 +142,7 @@ sequenceDiagram
     User->>Dec: invoke
     Dec->>Dec: parse args, fix RNG, build CONFIG
     Dec->>FS: mkdir script_out/RUNNING/<ID>/
-    Dec->>Main: call(CONFIG, logger, rng, plt)
+    Dec->>Main: call(CONFIG, logger, rngg, plt)
     Main->>FS: stx.io.save(...)
     Main-->>Dec: return 0
     Dec->>FS: move to FINISHED_SUCCESS/<ID>/
@@ -135,7 +169,7 @@ so a change to the rule must update both repositories.
 
 ```python
 @sess.session                          # THE entry point
-def main(CONFIG=sess.INJECTED, logger=sess.INJECTED, rng=sess.INJECTED):
+def main(CONFIG=sess.INJECTED, logger=sess.INJECTED, rngg=sess.INJECTED):
     ...
 
 sess.load_run_provenance(run_dir)      # read back what a run recorded
@@ -196,7 +230,7 @@ flowchart LR
 <p align="center"><sub><b>Figure 3.</b> scitex-session and the packages it is most often used with.</sub></p>
 
 - **scitex-io** owns file I/O. The session loads `./config/*.yaml` with `load_configs`, writes the config snapshot with `save`, and opens one `provenance_scope` per run.
-- **scitex-repro** owns seeding; the session injects its `RandomStateManager` as `rng`.
+- **scitex-repro** owns seeding; the session injects its `RandomStateManager` as `rngg`.
 - **scitex-plt** owns the plotting wrapper the session injects as `plt`.
 - **scitex-clew** records provenance. It registers on the `scitex_session.observers` entry point and subscribes to the run start/close hooks; scitex-session never imports clew.
 - **scitex-dev** runs the linter; scitex-session contributes the `@session` structure rules (`STX-S001`, `STX-S003`, `STX-S004`, `STX-S006`, `STX-S008`, `STX-S011`) as a plugin.
